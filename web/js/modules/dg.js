@@ -68,7 +68,31 @@
         .dg-item .th svg{max-width:88px;max-height:52px}.dg-item .tx{flex:1;font-size:13px}.dg-item .tx b{font-size:14px}
         .dg-cat{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:6px;max-height:230px;overflow:auto;background:#fff;border:1px solid #DDE3EC;border-radius:12px;padding:6px}
         .dg-cat button{border:2px solid transparent;background:#f7f9fc;border-radius:10px;padding:4px;font-size:10.5px;font-weight:700}
-        .dg-cat button.on{border-color:#E0B000;background:#FFF8D6}.dg-cat img{width:44px;height:44px;object-fit:contain;display:block;margin:0 auto 2px}`;
+        .dg-cat button.on{border-color:#E0B000;background:#FFF8D6}.dg-cat img{width:44px;height:44px;object-fit:contain;display:block;margin:0 auto 2px}
+        #dg-tela .dg-h .gb{background:#FFD740;color:#111D3D;border-color:#FFD740;font-weight:700}
+        #dg-guia{position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:#fff;z-index:160;box-shadow:-8px 0 30px #0003;overflow:auto;display:none;font-size:14px;line-height:1.5;color:#1d2a44}
+        #dg-guia .gh{position:sticky;top:0;background:#111D3D;color:#fff;padding:14px 16px;display:flex;align-items:center;gap:10px}#dg-guia .gh b{flex:1;font-size:16px}
+        #dg-guia .gh button{background:transparent;border:1px solid #ffffff66;color:#fff;border-radius:8px;padding:5px 10px}
+        #dg-guia .gt{display:flex;gap:6px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid #DDE3EC;position:sticky;top:52px;background:#fff}
+        #dg-guia .gt button{border:1px solid #DDE3EC;background:#F7F9FC;border-radius:20px;padding:5px 11px;font-size:12.5px;font-weight:700;color:#1d2a44}
+        #dg-guia .gt button.on{background:#FFD740;border-color:#E0B000}
+        #dg-guia .gc{padding:14px 18px 40px}#dg-guia h3{font-size:15px;margin:18px 0 6px;color:#111D3D}#dg-guia table{border-collapse:collapse;width:100%;font-size:13px;margin:6px 0}
+        #dg-guia td,#dg-guia th{border:1px solid #DDE3EC;padding:6px 8px;text-align:left;vertical-align:top}#dg-guia th{background:#F1F4F8}
+        #dg-guia .ob{background:#FFF8D6;border-left:4px solid #E0B000;padding:8px 10px;border-radius:0 8px 8px 0;font-size:13px;margin:10px 0}
+        #dg-guia li{margin:3px 0}
+        @media (min-width:1000px){
+          #dg-tela .dg-c{max-width:1560px;padding:18px 24px}
+          #dg-tela .dg-c.ed{display:grid;grid-template-columns:minmax(0,1fr) 500px;gap:22px;align-items:start}
+          #dg-tela .dg-c.ed .dg-l{position:sticky;top:70px}
+          #dg-tela .dg-c.ed .dg-prev{position:static;min-height:calc(100vh - 250px);display:flex;flex-direction:column;justify-content:center;background:#fff;border:1px solid #DDE3EC;box-shadow:0 1px 3px #0001;padding:24px}
+          #dg-tela .dg-c.ed .dg-prev svg{max-height:calc(100vh - 320px);max-width:100%}
+          #dg-tela .dg-c.ed .dg-r{background:#fff;border:1px solid #DDE3EC;border-radius:14px;padding:16px}
+          #dg-tela .dg-lst{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:10px}
+          #dg-tela .dg-lst .dg-item{margin:0}
+          #dg-tela .dg-item .th{width:140px;height:84px}#dg-tela .dg-item .th svg{max-width:132px;max-height:78px}
+          #dg-tela .dg-topo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+          .dg-cat{max-height:460px}
+        }`;
       document.head.appendChild(st);
     }
     el.style.display = 'block'; el.innerHTML = html; return el;
@@ -78,7 +102,7 @@
   const miniatura = (p) => { try { return DGMotor.svg(DGMotor.desenhar(p.P)); } catch (e) { return ''; } };
   function lista() {
     const chip = (k, ops, v) => ops.map(o => `<button type="button" class="chip ${String(o) === String(v) ? 'sel' : ''}" onclick="DG.cfg('${k}','${o}')">${o}</button>`).join('');
-    tela(`<div class="dg-h"><b>📐 DVA Placas</b>${window.DG_WEB ? '' : '<button onclick="DG.fechar()">✕</button>'}</div><div class="dg-c">
+    tela(`<div class="dg-h"><b>📐 DVA Placas</b><button class="gb" onclick="DG.guia()">📘 Guia da norma</button>${window.DG_WEB ? '' : '<button onclick="DG.fechar()">✕</button>'}</div><div class="dg-c"><div class="dg-topo"><div>
       <div class="dg-ln" style="margin-bottom:10px"><div style="font-size:12px;font-weight:700;color:#5B6B82;margin-bottom:4px">RODOVIA DO PROJETO · define as dimensões pela norma (Tipo ${tipoDER()} · ${tamTipo()} mm · letra ${hLetra()} mm)</div>
         <div class="chips">${chip('classe', ['0', 'Ia', 'Ib', 'II', 'III', 'IV'], cfg.classe)}</div>
         <div class="chips" style="margin-top:6px">${chip('velocidade', [40, 60, 80, 100, 110, 120], cfg.velocidade)}<span style="font-size:12px;align-self:center;color:#5B6B82">km/h</span></div></div>
@@ -87,14 +111,14 @@
         <button onclick="DG.novo('placa')">🛑 Catálogo R / A / MA / MP</button>
         <button onclick="DG.novo('composta')">▭ Retangular com sinal</button>
         <button onclick="DG.abrirArquivo()">📂 Abrir DXF / WMF / SVG</button>
-        <button onclick="DG.daFoto()" style="background:#FFD740;color:#111D3D;grid-column:1/3">📷 Da foto (IA)</button></div>
+        <button onclick="DG.daFoto()" style="background:#FFD740;color:#111D3D;grid-column:1/3">📷 Da foto (IA)</button></div></div><div>
       <input type="file" id="dg-arq" accept=".dxf,.wmf,.svg,.DXF,.WMF,.SVG,image/svg+xml,application/dxf,image/wmf,*/*" style="display:none">
       <input type="file" id="dg-img" accept="image/*" style="display:none">
       <p class="help" style="font-size:12.5px;margin:0 0 10px">Diagramação conforme o Manual de Sinalização Rodoviária do DER-SP (Vol. II): alfabetos séries D e E(M), espaçamentos de 3/4 da altura da letra, setas, escudos, orlas e modulação das placas. Placas R e A com o desenho vetorial do manual.</p>
-      ${projetos.length ? projetos.slice().reverse().map(p => `<div class="dg-item" onclick="DG.editar('${p.id}')"><div class="th">${miniatura(p)}</div>
+      </div></div><div class="dg-lst">${projetos.length ? projetos.slice().reverse().map(p => `<div class="dg-item" onclick="DG.editar('${p.id}')"><div class="th">${miniatura(p)}</div>
         <div class="tx"><b>${esc(p.nome)}</b><br>${p.P.tipo === 'importado' ? 'Importado · ' + esc(p.P.formato || '') : p.P.tipo === 'placa' ? esc(p.P.codigo) : p.P.tipo === 'composta' ? 'Retangular · ' + esc((p.P.itens.find(i => i.k === 'picto') || {}).codigo || '') : esc((DGMotor.ESQUEMAS[p.P.esquema] || {}).n || '')}<br><span style="color:#5B6B82">${fmtDT(p.t)}</span></div>
         <button class="dg-mini" onclick="event.stopPropagation();DG.excluir('${p.id}')">🗑</button></div>`).join('')
-        : '<p class="help" style="text-align:center;padding:30px 0">Nenhuma placa ainda.</p>'}</div>`);
+        : '<p class="help" style="text-align:center;padding:30px 0">Nenhuma placa ainda.</p>'}</div></div>`);
   }
 
   function linhaHTML(l, i, n) {
@@ -180,12 +204,13 @@
   }
   function editor() {
     const p = atual;
-    tela(`<div class="dg-h"><button onclick="DG.voltar()">‹</button><b>📐 ${esc(p.nome)}</b><button onclick="DG.renomear()">✏️</button></div><div class="dg-c">
+    tela(`<div class="dg-h"><button onclick="DG.voltar()">‹</button><b>📐 ${esc(p.nome)}</b><button class="gb" onclick="DG.guia('${p.P.tipo === 'composta' ? 'comp' : p.P.tipo === 'placa' ? 'ra' : 'diag'}')">📘 Guia</button><button onclick="DG.renomear()">✏️</button></div><div class="dg-c ed"><div class="dg-l">
       <div class="dg-prev"><div id="dg-svg"></div><div class="dg-dim" id="dg-dim"></div><div class="dg-av" id="dg-av"></div></div>
       <div class="dg-exp" style="grid-template-columns:repeat(5,1fr)"><button onclick="DG.exportar('pdf')" title="Prancha de projeto (padrão Placa Pro)">PDF</button><button onclick="DG.exportar('jpg')">JPG</button><button onclick="DG.exportar('dxf')">DXF</button><button onclick="DG.exportar('wmf')">WMF</button><button onclick="DG.exportar('pdf11')" title="PDF em escala 1:1">PDF 1:1</button></div>
       <div class="field" style="margin-top:10px"><label>Status (vai na prancha)</label><div class="chips">${['Implementar', 'Existente', 'Substituir', 'Remover'].map(o => `<button type="button" class="chip ${(p.P.status || 'Implementar') === o ? 'sel' : ''}" onclick="DG.setP('status','${o}',true)">${o}</button>`).join('')}</div></div>
-      <div style="margin-top:12px">${p.P.tipo === 'importado' ? formImportado(p.P) : p.P.tipo === 'placa' ? formPlaca(p.P) : p.P.tipo === 'composta' ? formComposta(p.P) : formTexto(p.P)}</div>
-      ${p.ia ? `<p class="help" style="font-size:12px;margin-top:10px">🤖 Lido da foto pela IA${p.ia.obs ? ': ' + esc(p.ia.obs) : ''}. Confira textos e setas.</p>` : ''}</div>`);
+      </div><div class="dg-r">
+      <div>${p.P.tipo === 'importado' ? formImportado(p.P) : p.P.tipo === 'placa' ? formPlaca(p.P) : p.P.tipo === 'composta' ? formComposta(p.P) : formTexto(p.P)}</div>
+      ${p.ia ? `<p class="help" style="font-size:12px;margin-top:10px">🤖 Lido da foto pela IA${p.ia.obs ? ': ' + esc(p.ia.obs) : ''}. Confira textos e setas.</p>` : ''}</div></div>`);
     desenhar();
   }
   function desenhar() {
@@ -284,7 +309,63 @@
     };
     inp.click();
   }
+  // ── guia da norma (resumo do Manual de Sinalização Rodoviária DER-SP, Vol. II, e do MBST/CONTRAN) ──
+  const GUIA = {
+    classes: ['Classes e tamanhos', () => `<h3>O que a classe da rodovia define</h3>
+      <table><tr><th>Classe</th><th>Orla + afastamento</th><th>Modulação da placa</th><th>Cantos</th><th>Letra padrão (topônimos)</th><th>Placas R e A</th></tr>
+      <tr><td><b>0 e Ia</b></td><td>30 mm + 20 mm</td><td>múltiplos de 500 × 500 mm</td><td>retos</td><td>300 mm</td><td>Tipo III · 1.200 mm</td></tr>
+      <tr><td><b>Ib</b></td><td>20 mm + 10 mm</td><td>250 × 200 mm</td><td>arredondados</td><td>250 mm</td><td>Tipo II · 1.000 mm</td></tr>
+      <tr><td><b>II, III e IV</b></td><td>20 mm + 10 mm</td><td>250 × 200 mm</td><td>arredondados</td><td>200 mm</td><td>Tipo I · 800 mm</td></tr></table>
+      <h3>Quando usar cada uma</h3><ul>
+      <li><b>Classe 0 e Ia</b>: rodovias de pista dupla, alto volume e alta velocidade (autoestradas e vias expressas). Placas maiores, lidas a distância e em alta velocidade.</li>
+      <li><b>Classe Ib</b>: pista simples de alto padrão, tráfego intenso.</li>
+      <li><b>Classes II, III e IV</b>: pista simples de médio e baixo volume, vicinais.</li></ul>
+      <h3>Velocidade</h3><p>No app, a velocidade só aumenta o tamanho: acima de 80 km/h usa no mínimo o Tipo II e acima de 100 km/h o Tipo III, mesmo em classe menor. É um critério de segurança adotado no app; confirme no projeto e na especificação do contrato.</p>
+      <div class="ob">A classe e a velocidade escolhidas na tela inicial do DVA Placas já preenchem orla, modulação, letra e tamanho Tipo. Mude ali e as próximas placas seguem a regra.</div>`],
+    diag: ['Diagramação (texto)', () => `<h3>Espaçamentos (item D.1.5)</h3><ul>
+      <li>Da orla à primeira e à última linha, entre linhas e entre linha e tarja: <b>3/4 da altura da letra</b>.</li>
+      <li>Com alturas diferentes na mesma placa (ex.: SAÍDA 20 e 1 km): vale 3/4 da <b>maior</b> letra.</li>
+      <li>Da orla lateral à primeira e à última letra, símbolo ou seta: <b>3/4 da maior letra</b>.</li>
+      <li>Entre palavras, números, símbolos e setas: <b>igual à altura da letra</b>.</li></ul>
+      <h3>Alinhamento e setas</h3><ul>
+      <li>Informação sem seta: <b>centralizada</b>. Com seta: alinhada ao lado da seta.</li>
+      <li>Em placa com várias direções, o maior topônimo define o alinhamento das outras mensagens.</li>
+      <li>Ordem das setas, de cima para baixo: <b>horizontal à esquerda → inclinada à esquerda → inclinada à direita → horizontal à direita → vertical (em frente)</b>.</li></ul>
+      <h3>Séries de letras</h3><ul><li><b>Série E(M)</b>: topônimos e textos em maiúsculas e minúsculas (ex.: Ribeirão Preto) e algarismos.</li>
+      <li><b>Série D</b>: textos só em maiúsculas (ex.: SAÍDA, siglas) e placas de mensagem curta.</li><li>No modo <i>automático</i> o app escolhe pela grafia do texto.</li></ul>
+      <h3>Dimensões finais</h3><p>O tamanho calculado é arredondado para o módulo da classe. A sobra vai distribuída na vertical e, na horizontal, para o lado oposto ao da seta. Altura das letras e espaço entre letras não mudam; só os espaços entre palavras, entre linhas e das bordas podem variar um pouco.</p>
+      <h3>Abreviações (D.2)</h3><p>Abrevie palavras de topônimos longos para manter a letra no tamanho correto, em vez de reduzir a letra.</p>`],
+    ra: ['Regulamentação e advertência', () => `<h3>Tamanho</h3><p>Sinais R (circulares/octógono) e A (losango) seguem o <b>Tipo</b> da classe: I = 800 mm, II = 1.000 mm, III = 1.200 mm (ver “Classes e tamanhos”).</p>
+      <h3>Desenho</h3><p>O app usa o desenho vetorial do manual. Valores variáveis (velocidade da R-19, alturas, larguras, pesos) são digitados no formulário.</p>
+      <h3>Quando o sinal precisa de complemento</h3><p>Distância, extensão, período, faixa ou veículo a que se aplica vão em uma <b>informação complementar</b> logo abaixo. Use o tipo “Retangular com sinal” ou a complementar do catálogo (ver “Placas compostas”).</p>
+      <h3>Marcadores MA e MP (seção F)</h3><ul><li><b>MA</b> (alinhamento): 500 × 600 mm, seta amarela em fundo preto, em curvas acentuadas; versão numerada com fundo amarelo.</li>
+      <li><b>MP-1, MP-2, MP-3</b> (perigo): faixas pretas e amarelas de 100 mm a 45° em obstáculos (cabeceiras de ponte, pilares, ilhas). Classes 0 e I: 0,50 × 1,50 m; II a IV: 0,30 × 0,80 m (o desenho do manual cota 0,90 m; confirme).</li></ul>`],
+    comp: ['Placas compostas', () => `<h3>Informação complementar</h3><ul>
+      <li>Fica <b>abaixo do sinal</b>, com a <b>mesma largura</b> dele (o app força a mesma largura).</li>
+      <li>Regulamentação: complementar com <b>fundo branco, orla e letras pretas</b>. Advertência: <b>fundo amarelo, orla e letras pretas</b>.</li>
+      <li>Texto curto, em série D: distância (“A 300 m”), extensão (“PRÓXIMOS 2 km”), período (“06h às 20h”), aplicação (“CAMINHÕES”).</li>
+      <li>Setas na complementar indicam o lado ou a direção em que o sinal vale.</li></ul>
+      <h3>Placa retangular com sinal</h3><ul>
+      <li>O sinal (ou pictograma) vai dentro de uma placa retangular de fundo único, com a mensagem ao lado ou abaixo, como nos avisos de lombada, de fiscalização eletrônica e de serviços.</li>
+      <li>Mantenha o sinal no tamanho do Tipo da rodovia e a mensagem com a letra padrão da classe; os espaçamentos seguem a regra de 3/4 da letra.</li>
+      <li>Logotipos e símbolos (concessionária, telefone 0800) entram pelo botão de imagem, em posição secundária, sem competir com a mensagem.</li></ul>
+      <h3>Quando usar</h3><p>Use composta quando a mensagem do sinal sozinha não basta para o condutor decidir (onde começa, até onde vai, para quem vale). Se a mensagem é só informativa, prefira placa de indicação ou educativa.</p>`],
+    cores: ['Cores', () => `<table><tr><th>Uso</th><th>Fundo</th><th>Orla e texto</th></tr>
+      <tr><td>Orientação de destino, localidades</td><td>verde</td><td>branco</td></tr><tr><td>Identificação de rodovias, apoio</td><td>azul</td><td>branco</td></tr>
+      <tr><td>Atrativos turísticos</td><td>marrom</td><td>branco</td></tr><tr><td>Educativas e complementares de regulamentação</td><td>branco</td><td>preto</td></tr>
+      <tr><td>Complementares de advertência, marcadores</td><td>amarelo</td><td>preto</td></tr><tr><td>Obras</td><td>laranja</td><td>preto</td></tr></table>
+      <p>Todas as películas retrorrefletivas, conforme a especificação do contrato.</p>`],
+  };
+  function guia(sec) {
+    let g = $('dg-guia'); if (!g) { g = document.createElement('div'); g.id = 'dg-guia'; document.body.appendChild(g); }
+    sec = GUIA[sec] ? sec : 'classes';
+    g.innerHTML = `<div class="gh"><b>📘 Guia da norma</b><button onclick="document.getElementById('dg-guia').style.display='none'">Fechar</button></div>
+      <div class="gt">${Object.entries(GUIA).map(([k, v]) => `<button class="${k === sec ? 'on' : ''}" onclick="DG.guia('${k}')">${v[0]}</button>`).join('')}</div>
+      <div class="gc">${GUIA[sec][1]()}<p style="font-size:12px;color:#5B6B82;margin-top:20px">Resumo para consulta rápida, baseado no Manual de Sinalização Rodoviária do DER-SP (Vol. II, 2006) e no Manual Brasileiro de Sinalização de Trânsito (CONTRAN). Em caso de dúvida, vale o texto do manual e a especificação do contrato.</p></div>`;
+    g.style.display = 'block'; g.scrollTop = 0;
+  }
   window.DG = {
+    guia,
     async abrir() {
       try { tela('<div class="dg-h"><b>📐 SV · Diagramação</b></div><div class="dg-c"><p class="help">Carregando…</p></div>'); await preparar(); }
       catch (e) { fechar(); UI.alert('Diagramação', e.message); return; }

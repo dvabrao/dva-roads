@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="css/app.css">
 <style>
   body{background:#E9EDF3}
-  #dg-tela{max-width:980px;margin:0 auto;left:0;right:0;box-shadow:0 0 30px #0002}
+  #dg-tela{left:0;right:0}
   #acesso{max-width:440px;margin:60px auto;background:#fff;border-radius:16px;padding:20px;box-shadow:0 4px 20px #0001}
   #acesso h1{font-size:20px;margin:0 0 4px;color:#111D3D}#acesso h1 b{color:#E0B000}
 </style>
@@ -17,7 +17,7 @@
 <div id="acesso" style="display:none">
   <h1>DVA <b>PLACAS</b></h1>
   <p class="help">Diagramação de placas conforme o DER-SP. Abre DXF, WMF e SVG e gera prancha em PDF, DXF, WMF e JPG.</p>
-  <div class="field"><label>Chave de licença</label><input class="inp" id="lic-in" placeholder="DVAR1.…" autocomplete="off"></div>
+  <div class="field"><label>Chave de licença ou código curto</label><input class="inp" id="lic-in" placeholder="DVA-XXXX-XXXX ou DVAR1.…" autocomplete="off"></div>
   <button class="btn-full" onclick="entrar()">Entrar</button>
   <p class="help" id="lic-msg"></p>
   <p class="help" style="margin-top:14px">DVABRAO SERVIÇOS LTDA · dvabrao@gmail.com</p>

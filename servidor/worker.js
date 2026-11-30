@@ -184,7 +184,8 @@ async function esquema(db) {
       emitida TEXT, chave TEXT, criado INTEGER, ultimo INTEGER, revogada INTEGER, obs TEXT)`),
   ]);
   // colunas novas (bancos antigos): usuário que levantou e controle da cópia no Drive
-  for (const q of ['ALTER TABLE sessoes ADD COLUMN usuario TEXT', 'ALTER TABLE sessoes ADD COLUMN drive INTEGER', 'ALTER TABLE fotos ADD COLUMN drive TEXT']) {
+  for (const q of ['ALTER TABLE chaves ADD COLUMN login TEXT', 'ALTER TABLE chaves ADD COLUMN hash TEXT', 'ALTER TABLE chaves ADD COLUMN salt TEXT', 'ALTER TABLE chaves ADD COLUMN codigo TEXT',
+    'ALTER TABLE sessoes ADD COLUMN usuario TEXT', 'ALTER TABLE sessoes ADD COLUMN drive INTEGER', 'ALTER TABLE fotos ADD COLUMN drive TEXT']) {
     try { await db.prepare(q).run(); } catch (e) { /* já existe */ }
   }
   esquemaOk = true;
@@ -495,6 +496,68 @@ async function apiAtivos(env, rota, b, lic, cli) {
   return json({ erro: 'Rota não encontrada.' }, 404);
 }
 
+// ── acesso simples: usuário + senha (painel) e código curto de ativação (app) ─────────
+//  Por trás continua a chave assinada; o servidor só a devolve a quem acerta a senha ou o código.
+const ALFA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const novoCodigo = () => { const r = crypto.getRandomValues(new Uint8Array(8)); const c = [...r].map(x => ALFA[x % ALFA.length]).join(''); return 'DVA-' + c.slice(0, 4) + '-' + c.slice(4); };
+async function hashSenha(senha, saltB64) {
+  const salt = saltB64 ? bytes(saltB64) : crypto.getRandomValues(new Uint8Array(16));
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(senha), 'PBKDF2', false, ['deriveBits']);
+  const h = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' }, k, 256));
+  return { hash: b64uEnc(h), salt: b64uEnc(salt) };
+}
+async function bloqueado(env, k) { const f = JSON.parse((await cfgGet(env, 'falha:' + k)) || 'null'); return f && f.n >= 8 && Date.now() - f.t < 15 * 60e3; }
+async function falhou(env, k) { const f = JSON.parse((await cfgGet(env, 'falha:' + k)) || 'null'); const n = f && Date.now() - f.t < 15 * 60e3 ? f.n + 1 : 1; await cfgSet(env, 'falha:' + k, JSON.stringify({ n, t: Date.now() })); }
+async function acesso(env, req, rota, b) {
+  await esquema(env.DB);
+  const ip = req.headers.get('CF-Connecting-IP') || 'ip';
+  if (rota === 'entrar') {
+    const login = String(b.login || '').trim().toLowerCase(); if (!login || !b.senha) return json({ erro: 'Informe usuário e senha.' }, 400);
+    if (await bloqueado(env, 'l:' + login) || await bloqueado(env, 'ip:' + ip)) return json({ erro: 'Muitas tentativas. Tente de novo em 15 minutos.' }, 429);
+    const c = await env.DB.prepare('SELECT chave,hash,salt,revogada FROM chaves WHERE login=?').bind(login).first();
+    const ok = c && c.hash && (await hashSenha(String(b.senha), c.salt)).hash === c.hash;
+    if (!ok) { await falhou(env, 'l:' + login); await falhou(env, 'ip:' + ip); return json({ erro: 'Usuário ou senha incorretos.' }, 403); }
+    if (c.revogada) return json({ erro: 'Este acesso foi cancelado.' }, 403);
+    await cfgSet(env, 'falha:l:' + login, null);
+    return json({ chave: c.chave });
+  }
+  if (rota === 'ativar') {
+    const cod = String(b.codigo || '').trim().toUpperCase();
+    if (await bloqueado(env, 'ip:' + ip)) return json({ erro: 'Muitas tentativas. Tente de novo em 15 minutos.' }, 429);
+    const c = cod ? await env.DB.prepare('SELECT chave,revogada FROM chaves WHERE codigo=?').bind(cod).first() : null;
+    if (!c) { await falhou(env, 'ip:' + ip); return json({ erro: 'Código não encontrado.' }, 404); }
+    if (c.revogada) return json({ erro: 'Este código foi cancelado.' }, 403);
+    return json({ chave: c.chave });
+  }
+  return json({ erro: 'Rota não encontrada.' }, 404);
+}
+
+// ── consulta com o Gemini + busca no Google (resposta com fontes) ──
+const PROMPT_CONSULTA = `Você é um engenheiro especialista em sinalização viária no Brasil (CTB, Manual Brasileiro de Sinalização de Trânsito do CONTRAN,
+Manual de Sinalização Rodoviária do DER-SP, normas ABNT e resoluções do CONTRAN). Responda em português do Brasil, de forma objetiva e técnica.
+Pesquise no Google para confirmar normas, resoluções e valores antes de responder. Quando houver foto de placa, diga se o sinal, as cores, as dimensões
+aparentes, a mensagem e a posição estão conformes, apontando o que estiver errado e como corrigir. Cite a norma e o item quando possível.
+Se não tiver certeza, diga que não tem certeza. Não invente números de resolução.`;
+async function consultaGoogle(env, b) {
+  const parts = [{ text: PROMPT_CONSULTA + '\n\nPergunta: ' + String(b.pergunta || 'Esta placa está correta?').slice(0, 4000) }];
+  if (b.imagem) parts.push({ inline_data: { mime_type: 'image/jpeg', data: b.imagem } });
+  const lista = [env.GEMINI_MODELO_BUSCA, env.GEMINI_MODELO, 'gemini-flash-latest', 'gemini-3.6-flash', 'gemini-3.8-flash'].filter((m, i, a) => m && a.indexOf(m) === i);
+  let ultimo;
+  for (const modelo of lista) {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY },
+      body: JSON.stringify({ contents: [{ role: 'user', parts }], tools: [{ google_search: {} }], generationConfig: { temperature: 0.2 } }) });
+    const d = await r.json();
+    if (!r.ok) { ultimo = new Error((d.error && d.error.message) || ('Gemini ' + r.status)); if ([400, 403, 404, 429, 500, 503].includes(r.status)) continue; throw ultimo; }
+    const c = (d.candidates || [])[0] || {};
+    const texto = ((c.content || {}).parts || []).map(p => p.text || '').join('').trim();
+    const g = c.groundingMetadata || {};
+    const fontes = (g.groundingChunks || []).map(x => x.web).filter(Boolean).map(w => ({ titulo: w.title || w.uri, url: w.uri }));
+    return { texto: texto || '(sem resposta)', fontes, buscas: g.webSearchQueries || [], modelo };
+  }
+  throw ultimo || new Error('nenhum modelo disponível');
+}
+
 // ── usuários e chaves de acesso (painel do administrador) ─────────
 const b64uEnc = (u8) => btoa(String.fromCharCode(...u8)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const MODULOS = ['marcozero', 'slir', 'sh', 'sv', 'dg'];
@@ -518,7 +581,7 @@ async function assinaChave(env, dados) {
 async function apiChaves(env, rota, b, lic) {
   if (rota === 'chaves-lista') {
     await chavePrivada(env);   // cria a chave de assinatura do servidor na primeira vez
-    const r = await env.DB.prepare('SELECT assin,cliente,usuario,gestor,modulos,validade,emitida,chave,criado,ultimo,revogada,obs FROM chaves ORDER BY cliente, usuario').all();
+    const r = await env.DB.prepare('SELECT assin,cliente,usuario,gestor,modulos,validade,emitida,chave,criado,ultimo,revogada,obs,login,codigo,(hash IS NOT NULL) temSenha FROM chaves ORDER BY cliente, usuario').all();
     const c = await env.DB.prepare("SELECT DISTINCT cliente FROM sessoes").all();
     return json({ chaves: r.results || [], clientes: [...new Set([...(r.results || []).map(x => x.cliente), ...(c.results || []).map(x => x.cliente)])].filter(Boolean).sort(),
       minha: lic.assin, servidorPronto: !!(await pubServidor(env)) });
@@ -543,6 +606,24 @@ async function apiChaves(env, rota, b, lic) {
     if (rota === 'chaves-revogar' && b.assin === lic.assin) return json({ erro: 'Você não pode cancelar a chave que está usando agora.' }, 400);
     await env.DB.prepare('UPDATE chaves SET revogada=? WHERE assin=?').bind(rota === 'chaves-revogar' ? Date.now() : 0, String(b.assin || '')).run();
     return json({ ok: true });
+  }
+  if (rota === 'chaves-acesso') {
+    const c = await env.DB.prepare('SELECT assin,chave FROM chaves WHERE assin=?').bind(String(b.assin || '')).first();
+    if (!c || !c.chave) return json({ erro: 'Chave sem o texto completo guardado; crie uma nova pelo painel.' }, 400);
+    const sets = [], vals = [];
+    if (b.login !== undefined) {
+      const login = String(b.login || '').trim().toLowerCase();
+      if (login && !/^[a-z0-9._-]{3,30}$/.test(login)) return json({ erro: 'Usuário: 3 a 30 letras, números, ponto, traço.' }, 400);
+      if (login) { const o = await env.DB.prepare('SELECT assin FROM chaves WHERE login=? AND assin<>?').bind(login, c.assin).first(); if (o) return json({ erro: 'Esse usuário já existe.' }, 400); }
+      sets.push('login=?'); vals.push(login || null);
+      if (login && b.senha) { if (String(b.senha).length < 6) return json({ erro: 'Senha com no mínimo 6 caracteres.' }, 400); const h = await hashSenha(String(b.senha)); sets.push('hash=?', 'salt=?'); vals.push(h.hash, h.salt); }
+      if (!login) { sets.push('hash=NULL', 'salt=NULL'); }
+    }
+    let codigo = null;
+    if (b.codigo === 'novo') { codigo = novoCodigo(); sets.push('codigo=?'); vals.push(codigo); }
+    if (b.codigo === 'tirar') sets.push('codigo=NULL');
+    if (sets.length) await env.DB.prepare(`UPDATE chaves SET ${sets.join(',')} WHERE assin=?`).bind(...vals, c.assin).run();
+    return json({ ok: true, codigo });
   }
   if (rota === 'chaves-obs') {
     await env.DB.prepare('UPDATE chaves SET obs=? WHERE assin=?').bind(String(b.obs || '').slice(0, 200), String(b.assin || '')).run();
@@ -614,6 +695,19 @@ export default {
         if (url.pathname === '/nuvem/foto') return await nuvemFoto(env, b, ctx);
         return await api(env, url.pathname.slice(5), b, url);
       } catch (e) { return json({ erro: 'Erro no servidor: ' + e.message }, 500); }
+    }
+    if ((url.pathname === '/entrar' || url.pathname === '/ativar') && req.method === 'POST') {
+      if (!env.DB) return semDB();
+      let b; try { b = await req.json(); } catch (e) { return json({ erro: 'Pedido inválido.' }, 400); }
+      return acesso(env, req, url.pathname.slice(1), b);
+    }
+    if (url.pathname === '/ia/consultar' && req.method === 'POST') {
+      let b; try { b = await req.json(); } catch (e) { return json({ erro: 'Pedido inválido.' }, 400); }
+      if (!(await licenca(b.chave, null, env))) return json({ erro: 'Chave inválida ou vencida.' }, 403);
+      if (!env.GEMINI_KEY) return json({ erro: 'IA não configurada no servidor.' }, 503);
+      if (!String(b.pergunta || '').trim() && !b.imagem) return json({ erro: 'Escreva a pergunta.' }, 400);
+      if (b.imagem && b.imagem.length > 4_000_000) return json({ erro: 'Foto grande demais.' }, 413);
+      try { return json(await consultaGoogle(env, b)); } catch (e) { return json({ erro: 'A IA não respondeu: ' + e.message }, 502); }
     }
     if (url.pathname === '/licenca/status' && req.method === 'POST') {
       let b; try { b = await req.json(); } catch (e) { return json({ erro: 'Pedido inválido.' }, 400); }

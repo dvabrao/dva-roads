@@ -35,7 +35,22 @@ td{padding:7px 8px;border-bottom:1px solid #EEF1F5;vertical-align:middle}tr:hove
 .ses{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px;max-height:240px;overflow:auto}
 .ses label{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--b);border-radius:10px;padding:8px;font-size:12.5px;cursor:pointer}
 .ses label small{color:var(--sub)}
-#login{max-width:420px;margin:60px auto}
+#login{max-width:440px;margin:60px auto}
+/* ── visual ── */
+body{font-family:'Inter','Segoe UI',Roboto,Arial,sans-serif;background:#EEF2F7}
+header{position:sticky;top:0;z-index:1000;background:linear-gradient(90deg,#0D1733,#16244B);padding:10px 22px;box-shadow:0 2px 12px #0003}
+header h1{font-size:19px;display:flex;align-items:center;gap:8px}header h1::before{content:'';width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,#FFD740,#F5A800);box-shadow:inset 0 0 0 5px #16244B,inset 0 0 0 7px #FFD740}
+header .cli{background:#ffffff14;border-radius:20px;padding:4px 10px}header .cli:empty{display:none}
+#nav{gap:4px;background:#ffffff10;border-radius:12px;padding:4px}#nav button{border:0;border-radius:9px;padding:7px 13px;font-weight:600;color:#DCE3F2}#nav button:hover{background:#ffffff1a}
+#nav button.on{background:#FFD740;color:#0D1733}
+header #b-sair{border-color:#ffffff40}
+.card{border:0;border-radius:16px;box-shadow:0 1px 2px #0d173310,0 4px 16px #0d17330a;padding:18px}
+.btn{border-radius:10px;transition:filter .15s}.btn:hover{filter:brightness(1.08)}
+.kpi{background:linear-gradient(180deg,#fff,#F7F9FC)}.kpi .n{color:#0D1733}
+th{background:#F4F6FA}tbody tr:nth-child(even) td{background:#FAFBFD}
+.lg{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--b);margin:-4px 0 14px}.lg button{border:0;background:none;padding:10px;font:inherit;font-weight:700;color:var(--sub);border-bottom:3px solid transparent;cursor:pointer}
+.lg button.on{color:#0D1733;border-color:#FFD740}
+#cs-r{white-space:pre-wrap;line-height:1.55;font-size:14.5px}#cs-r h4{margin:12px 0 4px}
 .modal{position:fixed;inset:0;background:#0009;display:none;align-items:center;justify-content:center;padding:14px;z-index:2000}
 .modal .box{background:#fff;border-radius:16px;max-width:760px;width:100%;max-height:92vh;overflow:auto;padding:18px}
 .modal img.ft{width:100%;border-radius:10px;margin-top:8px}
@@ -49,16 +64,19 @@ td{padding:7px 8px;border-bottom:1px solid #EEF1F5;vertical-align:middle}tr:hove
     <button data-t="inv" class="on" onclick="aba('inv')">📋 Inventário</button>
     <button data-t="rd" onclick="aba('rd')">🏷️ Ativos (RD)</button>
     <button data-t="dg" onclick="aba('dg')">📐 DVA Placas</button>
+    <button data-t="cs" onclick="aba('cs')">🔎 Consultar IA</button>
     <button data-t="us" id="b-us" style="display:none" onclick="aba('us')">👥 Usuários e chaves</button>
     <button onclick="window.open('https://github.com/dvabrao/dva-roads/releases/latest','_blank')">📱 Baixar app</button>
   </nav>
   <button id="b-sair" style="display:none" onclick="sair()">Sair</button></header>
 <main>
 <div id="login" class="card">
-  <div class="lbl">Chave de acesso</div>
-  <p class="muted">Use a mesma chave de licença do app DVA Roads. Cada cliente vê só os próprios levantamentos.</p>
-  <input id="k" placeholder="DVAR1.…" autocomplete="off">
-  <div class="row" style="margin-top:10px"><button class="btn y" onclick="entrar()">Entrar</button><span id="l-msg" class="muted"></span></div>
+  <h2 style="margin:0 0 4px;color:#0D1733">Entrar no DVA Roads</h2>
+  <p class="muted" style="margin:0 0 14px">Inventário rodoviário, ativos com RD e diagramação de placas.</p>
+  <div class="lg"><button class="on" id="lg-u" onclick="lgModo('u')">Usuário e senha</button><button id="lg-k" onclick="lgModo('k')">Chave ou código</button></div>
+  <div id="lg-uf"><div class="lbl">Usuário</div><input id="lu" autocomplete="username" style="margin-bottom:10px"><div class="lbl">Senha</div><input id="ls" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')entrar()"></div>
+  <div id="lg-kf" style="display:none"><div class="lbl">Chave de acesso ou código curto</div><input id="k" placeholder="DVA-XXXX-XXXX ou DVAR1.…" autocomplete="off"></div>
+  <div class="row" style="margin-top:14px"><button class="btn y" onclick="entrar()">Entrar</button><span id="l-msg" class="muted"></span></div>
   <p class="muted" style="margin-top:14px">DVABRAO SERVIÇOS LTDA · dvabrao@gmail.com</p>
 </div>
 
@@ -120,6 +138,17 @@ td{padding:7px 8px;border-bottom:1px solid #EEF1F5;vertical-align:middle}tr:hove
     <p class="muted" style="margin-top:8px">Folha A4 com 14 etiquetas de 100 × 40 mm. Abre pronta para imprimir ou salvar em PDF. Os números de um lote nunca se repetem em outro.</p>
   </div>
 </div>
+<div id="csw" style="display:none">
+  <div class="card">
+    <div class="lbl">Consultar norma ou verificar uma placa (Gemini + busca no Google)</div>
+    <textarea id="cs-q" rows="4" style="width:100%;font:inherit;padding:10px;border:1px solid var(--b);border-radius:10px;margin-top:6px" placeholder="ex.: Qual a distância mínima da placa A-18 até a lombada em rodovia de 80 km/h? · Esta placa de regulamentação está correta?"></textarea>
+    <div class="row" style="margin-top:10px"><button class="btn g" onclick="$('cs-f').click()">📷 Anexar foto da placa</button><span id="cs-fn" class="muted"></span>
+      <span style="flex:1"></span><button class="btn y" onclick="consultar()">Perguntar</button></div>
+    <input type="file" id="cs-f" accept="image/*" style="display:none" onchange="csFoto(this)">
+  </div>
+  <div class="card" id="cs-out" style="display:none"><div id="cs-r"></div><div id="cs-src" style="margin-top:12px"></div>
+    <p class="muted" style="margin-top:10px">Resposta gerada por IA com pesquisa no Google. Confira sempre no texto da norma antes de usar em projeto.</p></div>
+</div>
 <div id="usw" style="display:none">
   <div class="card">
     <div class="lbl">Nova chave de acesso</div>
@@ -169,9 +198,15 @@ async function post(rota, corpo) {
   if (rota === 'foto') { if (!r.ok) throw new Error('foto'); return r.blob(); }
   const d = await r.json(); if (!r.ok) throw new Error(d.erro || r.status); return d;
 }
+function lgModo(m) { $('lg-u').classList.toggle('on', m === 'u'); $('lg-k').classList.toggle('on', m === 'k'); $('lg-uf').style.display = m === 'u' ? '' : 'none'; $('lg-kf').style.display = m === 'k' ? '' : 'none'; }
+async function pub(rota, corpo) { const r = await fetch(location.origin + '/' + rota, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }); const d = await r.json(); if (!r.ok) throw new Error(d.erro || r.status); return d; }
 async function entrar() {
-  if ($('k').value.trim()) chave = $('k').value.trim();
   $('l-msg').textContent = 'Verificando…';
+  try {
+    if ($('lg-uf').style.display !== 'none' && $('lu').value.trim()) chave = (await pub('entrar', { login: $('lu').value.trim(), senha: $('ls').value })).chave;
+    else if (/^DVA-[A-Z0-9]{4}-[A-Z0-9]{4}$/i.test($('k').value.trim())) chave = (await pub('ativar', { codigo: $('k').value.trim() })).chave;
+    else if ($('k').value.trim()) chave = $('k').value.trim();
+  } catch (e) { $('l-msg').textContent = '⚠️ ' + e.message; return; }
   try { info = await post('login'); } catch (e) { $('l-msg').textContent = '⚠️ ' + e.message; return; }
   try { localStorage.setItem('dvar_chave', chave); } catch (e) {}
   $('login').style.display = 'none'; $('app').style.display = 'block'; $('b-sair').style.display = ''; $('nav').style.display = 'flex';
@@ -275,12 +310,29 @@ const MODS = { marcozero: 'Marco Zero', slir: 'SLIR', sh: 'Sinalização Horizon
 let chaves = [], minha = '';
 function aba(t) {
   document.querySelectorAll('#nav button[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === t));
-  $('app').style.display = t === 'inv' ? 'block' : 'none'; $('usw').style.display = t === 'us' ? 'block' : 'none'; $('rdw').style.display = t === 'rd' ? 'block' : 'none';
+  $('app').style.display = t === 'inv' ? 'block' : 'none'; $('usw').style.display = t === 'us' ? 'block' : 'none'; $('rdw').style.display = t === 'rd' ? 'block' : 'none'; $('csw').style.display = t === 'cs' ? 'block' : 'none';
   if (t === 'rd') rdCarrega();
   $('dgw').style.display = t === 'dg' ? 'block' : 'none';
   document.documentElement.style.setProperty('--hh', document.querySelector('header').offsetHeight + 'px');
   if (t === 'dg' && !$('dgw').firstChild) $('dgw').innerHTML = `<iframe src="https://dvabrao.github.io/dva-roads/placas.html#k=${encodeURIComponent(chave)}" allow="clipboard-write"></iframe>`;
   if (t === 'us') { carregaChaves(); driveStatus(); }
+}
+// ── consulta com IA + Google ──
+let csImg = null;
+function csFoto(inp) {
+  const f = inp.files[0]; if (!f) return; const im = new Image();
+  im.onload = () => { const k = Math.min(1, 1280 / Math.max(im.width, im.height)); const c = document.createElement('canvas'); c.width = im.width * k; c.height = im.height * k; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); csImg = c.toDataURL('image/jpeg', 0.85).split(',')[1]; $('cs-fn').innerHTML = '✅ ' + esc(f.name) + ' <a href="#" onclick="csImg=null;this.parentNode.textContent=\'\';return false">remover</a>'; };
+  im.src = URL.createObjectURL(f);
+}
+async function consultar() {
+  const q = $('cs-q').value.trim(); if (!q && !csImg) return;
+  $('cs-out').style.display = ''; $('cs-r').textContent = '⏳ Pesquisando e analisando…'; $('cs-src').innerHTML = '';
+  try {
+    const r = await fetch(location.origin + '/ia/consultar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chave, pergunta: q, imagem: csImg }) });
+    const d = await r.json(); if (!r.ok) throw new Error(d.erro || r.status);
+    $('cs-r').innerHTML = esc(d.texto).replace(/^#{1,4}\s*(.+)$/gm, '<h4>$1</h4>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+    $('cs-src').innerHTML = d.fontes.length ? '<div class="lbl">Fontes consultadas</div>' + d.fontes.map(f => `<div>🔗 <a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.titulo)}</a></div>`).join('') : '';
+  } catch (e) { $('cs-r').textContent = '⚠️ ' + e.message; }
 }
 // ── ativos com RD ──
 let ativos = [], manuts = [];
@@ -414,9 +466,9 @@ function listaChaves() {
     const bts = [c.chave ? `<button class="btn g" onclick="copiar('${c.assin}')">Copiar</button>` : '',
       c.revogada ? `<button class="btn g" onclick="acaoChave('reativar','${c.assin}')">Reativar</button><button class="btn g" onclick="acaoChave('excluir','${c.assin}')">Excluir</button>`
         : (c.assin === minha ? '' : `<button class="btn g" onclick="acaoChave('revogar','${c.assin}')">Cancelar</button>`),
-      `<button class="btn g" onclick="renovar('${c.assin}')">Renovar</button>`].join(' ');
+      `<button class="btn g" onclick="renovar('${c.assin}')">Renovar</button>`, c.chave && !c.revogada ? `<button class="btn g" onclick="acessoChave('${c.assin}')">🔐 Acesso</button>` : ''].join(' ');
     return `<tr style="cursor:default"><td>${esc(c.cliente.replace(/\s*\(administrador\)/i, ''))}${eu}${c.obs ? `<br><span class="muted">${esc(c.obs)}</span>` : ''}</td><td>${esc(c.usuario || '—')}</td><td>${tipo}</td>
-      <td style="font-size:12px">${esc(mods)}</td><td>${dtb(c.validade)}</td><td style="font-size:12px">${c.ultimo ? new Date(c.ultimo).toLocaleString('pt-BR') : 'nunca'}</td><td>${sit}</td><td style="white-space:nowrap">${bts}</td></tr>`;
+      <td style="font-size:12px">${esc(mods)}</td><td>${dtb(c.validade)}</td><td style="font-size:12px">${c.ultimo ? new Date(c.ultimo).toLocaleString('pt-BR') : 'nunca'}${c.login ? `<br>👤 ${esc(c.login)}${c.temSenha ? '' : ' (sem senha)'}` : ''}${c.codigo ? `<br>🔢 ${esc(c.codigo)}` : ''}</td><td>${sit}</td><td style="white-space:nowrap">${bts}</td></tr>`;
   }).join('') || '<tr><td colspan="8" class="muted">Nenhuma chave ainda.</td></tr>';
 }
 function mostraChave(k, titulo) {
@@ -442,6 +494,26 @@ function renovar(a) {
   $('n-ges').checked = !!c.gestor; $('n-adm').checked = /\(administrador\)/i.test(c.cliente);
   const ms = (c.modulos || '').split(','); document.querySelectorAll('#n-mods input').forEach(i => i.checked = c.modulos === '*' || ms.includes(i.value));
   $('n-msg').textContent = 'Ajuste a validade e toque em Criar chave. Depois cancele a antiga, se quiser.'; window.scrollTo(0, 0);
+}
+function acessoChave(a) {
+  const c = chaves.find(x => x.assin === a); if (!c) return;
+  $('mbox').innerHTML = `<div class="row"><h3 style="margin:0">🔐 Acesso de ${esc(c.usuario || c.cliente)}</h3><span style="flex:1"></span><button class="btn g" onclick="$('modal').style.display='none'">Fechar</button></div>
+    <p class="muted">Em vez da chave longa, a pessoa pode entrar no painel com usuário e senha, e ativar o app com um código curto.</p>
+    <div class="lbl">Usuário (login)</div><input id="ac-l" value="${esc(c.login || '')}" placeholder="ex.: julio" autocomplete="off">
+    <div class="lbl" style="margin-top:10px">Nova senha ${c.temSenha ? '(deixe vazio para manter)' : ''}</div><input id="ac-s" type="password" autocomplete="new-password" placeholder="mínimo 6 caracteres">
+    <div class="row" style="margin-top:12px"><button class="btn y" onclick="acessoSalvar('${a}')">Salvar usuário e senha</button><span id="ac-m" class="muted"></span></div>
+    <hr style="border:0;border-top:1px solid var(--b);margin:16px 0">
+    <div class="lbl">Código curto de ativação do app</div>
+    <p style="font-size:20px;font-weight:800;letter-spacing:1px;margin:6px 0" id="ac-c">${esc(c.codigo || '—')}</p>
+    <div class="row"><button class="btn" onclick="acessoCodigo('${a}','novo')">${c.codigo ? 'Gerar outro código' : 'Gerar código'}</button>${c.codigo ? `<button class="btn g" onclick="acessoCodigo('${a}','tirar')">Desativar código</button>` : ''}</div>
+    <p class="muted" style="margin-top:8px">No app: Licenças → colar o código (ex.: DVA-7K3M-9P2Q). Precisa de internet só na ativação.</p>`;
+  $('modal').style.display = 'flex';
+}
+async function acessoSalvar(a) {
+  try { await post('chaves-acesso', { assin: a, login: $('ac-l').value, senha: $('ac-s').value }); $('ac-m').textContent = '✅ Salvo'; carregaChaves(); } catch (e) { $('ac-m').textContent = '⚠️ ' + e.message; }
+}
+async function acessoCodigo(a, op) {
+  try { const d = await post('chaves-acesso', { assin: a, codigo: op }); await carregaChaves(); acessoChave(a); } catch (e) { alert(e.message); }
 }
 async function acaoChave(acao, a) {
   const c = chaves.find(x => x.assin === a);

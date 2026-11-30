@@ -78,6 +78,14 @@ const License = (function () {
     raw(mod) { const h = hoje(); const l = lic.find(l => (!l.v || l.v >= h) && (l.m || []).some(x => x === '*' || x === mod)); return l ? l.raw : ''; },
     admin() { return lic.some(l => (l.m || []).includes('*')); },
     async activate(raw) {
+      // código curto (DVA-XXXX-XXXX): o servidor devolve a chave completa
+      if (/^\s*DVA-[A-Z0-9]{4}-[A-Z0-9]{4}\s*$/i.test(raw || '')) {
+        const url = (typeof IA !== 'undefined' && IA.url ? IA.url() : 'https://dva-roads.dvabrao.workers.dev').replace(/\/+$/, '');
+        let r; try { r = await fetch(url + '/ativar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ codigo: raw.trim() }) }); }
+        catch (e) { throw new Error('Sem internet para ativar o código. Tente com internet ou use a chave completa.'); }
+        const d = await r.json(); if (!r.ok) throw new Error(d.erro || 'Código não aceito.');
+        raw = d.chave;
+      }
       const d = await verify(raw);
       if (d.v && d.v < hoje()) throw new Error('Esta chave venceu em ' + d.v.split('-').reverse().join('/') + '.');
       lic = lic.filter(l => l.raw !== d.raw); lic.push(d); save();
