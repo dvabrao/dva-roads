@@ -99,6 +99,10 @@
     BAR: '<svg viewBox="0 0 40 40"><path d="M14 6 h12 v8 l6 16 v4 h-24 v-4 l6 -16z" fill="#BDBDBD" stroke="#616161" stroke-width="1.5"/></svg>',
     DA: '<svg viewBox="0 0 40 40"><rect x="13" y="3" width="14" height="34" fill="#F5C500" stroke="#111" stroke-width="1.5"/><path d="M13 9 l14 -6 v6 l-14 6z M13 21 l14 -6 v6 l-14 6z M13 33 l14 -6 v6 l-14 4z" fill="#111"/></svg>',
     DISP: '<svg viewBox="0 0 40 40"><rect x="17" y="6" width="6" height="28" fill="#fff" stroke="#111" stroke-width="1.5"/><rect x="17" y="9" width="6" height="5" fill="#F5C500"/><rect x="10" y="33" width="20" height="3" fill="#555"/></svg>',
+    LOMB: '<svg viewBox="0 0 40 40"><path d="M3 30 Q20 12 37 30z" fill="#F5C500" stroke="#111" stroke-width="1.5"/><path d="M11 25 l4 -4 M18 22 l4 -4 M25 25 l4 -4" stroke="#111" stroke-width="2"/><rect x="2" y="30" width="36" height="3" fill="#555"/></svg>',
+    RAD: '<svg viewBox="0 0 40 40"><rect x="18" y="16" width="4" height="20" fill="#555"/><rect x="10" y="5" width="20" height="13" rx="2" fill="#37474F"/><circle cx="20" cy="11.5" r="4" fill="#90CAF9" stroke="#fff" stroke-width="1.5"/></svg>',
+    LAM: '<svg viewBox="0 0 40 40"><path d="M3 14 h34 v4 l-3 3 v4 l3 3 v4 h-34 v-4 l3 -3 v-4 l-3 -3z" fill="#B0BEC5" stroke="#455A64" stroke-width="1.5"/><text x="20" y="25" font-size="8" font-weight="800" text-anchor="middle" fill="#263238">4 m</text></svg>',
+    MAN: '<svg viewBox="0 0 40 40"><path d="M27 5 a8 8 0 0 0 -7 11 l-13 13 a3 3 0 0 0 4 4 l13 -13 a8 8 0 0 0 11 -7 l-5 3 l-4 -1 l-1 -4z" fill="#546E7A"/></svg>',
   };
 
   // ── trechos (defensa/barreira): pares início → fim ──────────
@@ -128,7 +132,9 @@
     descricao: (ev) => {
       const d = ev.dados || {};
       if (ev.grupo === 'seg') return d.ini ? [LADOS[d.lado], d.tipo, d.estado].filter(Boolean).join(' · ') : 'Fim do trecho' + (d.estado ? ' · ' + d.estado : '');
-      return [LADOS[d.lado], d.legenda ? '“' + d.legenda + '”' : '', d.larg && d.alt ? nf(d.larg, 2) + ' × ' + nf(d.alt, 2) + ' m' : '', d.suporte, d.estado].filter(Boolean).join(' · ');
+      if (ev.grupo === 'manut') return [d.rd || d.ra, d.data ? d.data.split('-').reverse().join('/') : '', d.qtd ? 'qtd ' + d.qtd : '', d.validade ? 'válida até ' + d.validade.split('-').reverse().join('/') : ''].filter(Boolean).join(' · ');
+      if (EXTRAS[ev.grupo]) return [LADOS[d.lado], d.pintura ? 'pintura ' + d.pintura.toLowerCase() : '', d.sinal ? 'sinalização ' + d.sinal.toLowerCase() : '', d.sentido, d.validadeAf ? 'aferição até ' + d.validadeAf.split('-').reverse().join('/') : '', d.estado, RD.resumo(d)].filter(Boolean).join(' · ');
+      return [LADOS[d.lado], d.legenda ? '“' + d.legenda + '”' : '', d.larg && d.alt ? nf(d.larg, 2) + ' × ' + nf(d.alt, 2) + ' m' : '', d.suporte, d.estado, RD.resumo(d)].filter(Boolean).join(' · ');
     },
     // campos legíveis para o painel web
     paraNuvem(s, ev) {
@@ -136,11 +142,15 @@
       const nf2 = (v) => v == null ? null : String(v).replace('.', ',');
       if (ev.grupo === 'placa') return { categoria: 'Placa · ' + ((CAT[d.cat] || {}).n || d.cat || ''), item: ev.rotulo, figura: codDe(ev.rotulo), ladoTxt: LADOS[d.lado] || '',
         detalhes: [d.legenda && 'Texto: ' + d.legenda, d.suporte, d.pelicula && d.pelicula !== 'Não verificada' ? 'Película ' + d.pelicula.toLowerCase() : '',
-          d.larg || d.alt ? 'Placa ' + (nf2(d.larg) || '?') + ' × ' + (nf2(d.alt) || '?') + ' m' : '', d.altLivre ? 'Altura livre ' + nf2(d.altLivre) + ' m' : '', d.afast ? 'Afastamento ' + nf2(d.afast) + ' m' : ''].filter(Boolean).join(' · ') };
+          d.larg || d.alt ? 'Placa ' + (nf2(d.larg) || '?') + ' × ' + (nf2(d.alt) || '?') + ' m' : '', d.altLivre ? 'Altura livre ' + nf2(d.altLivre) + ' m' : '', d.afast ? 'Afastamento ' + nf2(d.afast) + ' m' : '', RD.resumo(d)].filter(Boolean).join(' · ') };
       if (ev.grupo === 'seg') { const t = trechos(s).find(x => x.sid === d.sid);
         return { categoria: (SEGS[d.elem || (t && t.elem)] || {}).n || 'Defensa / barreira', item: ev.rotulo, ladoTxt: LADOS[d.lado || (t && t.lado)] || '',
           detalhes: t ? [t.tipo, 'Extensão ' + nf(t.len, 1) + ' m', t.fim ? '' : 'trecho em aberto'].filter(Boolean).join(' · ') : '' }; }
-      if (ev.grupo === 'disp') return { categoria: 'Dispositivo de segurança', item: ev.rotulo, ladoTxt: LADOS[d.lado] || '' };
+      if (ev.grupo === 'disp') return { categoria: 'Dispositivo de segurança', item: ev.rotulo, ladoTxt: LADOS[d.lado] || '', detalhes: RD.resumo(d) };
+      if (ev.grupo === 'lomb') return { categoria: 'Lombada', item: ev.rotulo, ladoTxt: LADOS[d.lado] || '', detalhes: M.descricao(ev) };
+      if (ev.grupo === 'radar') return { categoria: 'Radar', item: ev.rotulo, ladoTxt: LADOS[d.lado] || '', detalhes: M.descricao(ev) };
+      if (ev.grupo === 'lamina') return { categoria: 'Lâmina de defensa', item: ev.rotulo, ladoTxt: LADOS[d.lado] || '', detalhes: M.descricao(ev) };
+      if (ev.grupo === 'manut') return { categoria: 'Manutenção', item: ev.rotulo, detalhes: M.descricao(ev) };
       return {};
     },
     iconeEvento: (ev) => {
@@ -184,7 +194,9 @@
           ${b('EDU', 'Educativa', "SV.placa('EDU')")}${b('SA', 'Serviços', "SV.placa('SA')")}${b('TUR', 'Turística', "SV.placa('TUR')")}
           ${b('OBR', 'Obras', "SV.placa('OBR')")}${b('DA', 'Marcadores e balizadores', "SV.placa('DA')")}</div></div>
         <div class="sh-grp"><div class="sh-grp-t">Dispositivos de segurança</div><div class="sh-grid">
-          ${b('DEF', 'Defensa', "SV.iniSeg('DEF')", 'início do trecho')}${b('BAR', 'Barreira rígida', "SV.iniSeg('BAR')", 'início do trecho')}${b('DISP', 'Outro dispositivo', 'SV.disp()', 'terminal, atenuador...')}</div></div>
+          ${b('DEF', 'Defensa', "SV.iniSeg('DEF')", 'início do trecho')}${b('BAR', 'Barreira rígida', "SV.iniSeg('BAR')", 'início do trecho')}${b('LAM', 'Lâmina de defensa', 'SV.lamina()', '4 m · com RD')}${b('DISP', 'Outro dispositivo', 'SV.disp()', 'terminal, atenuador...')}</div></div>
+        <div class="sh-grp"><div class="sh-grp-t">Lombadas, radares e manutenção</div><div class="sh-grid">
+          ${b('LOMB', 'Lombada', 'SV.lomb()')}${b('RAD', 'Radar', 'SV.radar()', 'aferição')}${b('MAN', 'Manutenção', 'SV.manut()', 'lâminas, TAE, repintura...')}</div></div>
         <div style="display:flex;gap:8px;margin-top:6px"><button class="btn-sm n" style="flex:1" onclick="Export.open()">📤 Exportar</button><button class="btn-sm g" style="flex:1" onclick="SV.editarCatalogo()">✏️ Catálogo de placas</button></div>
       </div>`;
     },
@@ -242,6 +254,7 @@
       editId = id; frozen = ev; fotos = (ev.fotos || []).slice(); estado = d.estado || 'Bom'; lado = d.lado || 'D';
       if (ev.grupo === 'placa') { cat = d.cat; formPlaca('✏️ Editar ' + Core.codigo(s, ev), ev); }
       else if (ev.grupo === 'seg') formSeg(d.ini ? '✏️ Início ' + SEGS[d.elem].n.toLowerCase() : '✏️ Fim do trecho', ev, d.elem, !d.ini);
+      else if (EXTRAS[ev.grupo]) formExtra(ev.grupo, '✏️ Editar ' + Core.codigo(s, ev), ev);
       else formDisp('✏️ Editar ' + Core.codigo(s, ev), ev);
     },
   };
@@ -276,6 +289,7 @@
       <div class="field" id="sv-escolhida" style="display:none"></div>
       <div id="sv-resto" style="display:none">
         <div class="field" id="sv-leg-w"><label id="sv-leg-l">Texto / valor</label><input class="inp" id="sv-leg" value="${esc(d.legenda || '')}"></div>
+        ${RD.bloco(d, 'placa')}
         ${chipsLado()}${chipsEstado()}
         <div id="sv-ruim">
           <div class="field"><label>Película</label>${chipsDe('pel', PELICULAS, fv.pel)}</div>
@@ -332,7 +346,7 @@
   function formSeg(title, ev, elem, isFim) {
     const s = Core.S(); const d = (ev && ev.dados) || {};
     UI.modal(title, `${cabPos(s)}
-      ${isFim ? '' : `${chipsLado()}<div class="field"><label>Tipo</label><select class="inp" id="sv-st">${SEGS[elem].tipos.map(x => `<option ${x === d.tipo ? 'selected' : ''}>${x}</option>`).join('')}</select></div>`}
+      ${isFim ? '' : `${RD.bloco(d, 'trecho')}${chipsLado()}<div class="field"><label>Tipo</label><select class="inp" id="sv-st">${SEGS[elem].tipos.map(x => `<option ${x === d.tipo ? 'selected' : ''}>${x}</option>`).join('')}</select></div>`}
       ${chipsEstado()}
       <div class="field"><label>Observação</label><textarea class="inp" id="sv-obs" rows="2" placeholder="${isFim ? 'ex.: terminal ausente, lâmina amassada no km...' : ''}">${esc(ev ? ev.obs : '')}</textarea></div>
       ${blocoFoto()}
@@ -343,10 +357,65 @@
     const s = Core.S(); const d = (ev && ev.dados) || {};
     UI.modal(title, `${cabPos(s)}
       <div class="field"><label>Dispositivo</label><select class="inp" id="sv-dp">${DISP.map(x => `<option ${x === (ev ? ev.rotulo : '') ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
-      ${chipsLado()}${chipsEstado()}
+      ${RD.bloco(d, 'dispositivo')}${chipsLado()}${chipsEstado()}
       <div class="field"><label>Observação</label><textarea class="inp" id="sv-obs" rows="2">${esc(ev ? ev.obs : '')}</textarea></div>
       ${blocoFoto()}
       <button class="btn-full" onclick="SV.salvarDisp()">✓ Salvar dispositivo</button>`);
+    marcar();
+  }
+  // lombada, radar, lâmina e manutenção: campos definidos aqui
+  const hojeISO = () => new Date().toISOString().slice(0, 10);
+  const EXTRAS = {
+    lomb: { cod: 'LOMB', rotulo: (d) => 'Lombada · ' + (d.tipo || ''), chips: [
+      { k: 'tipo', l: 'Tipo', ops: ['Física – tipo A', 'Física – tipo B', 'Eletrônica (redutor)'] },
+      { k: 'pintura', l: 'Pintura', ops: ['Boa', 'Desgastada', 'Sem pintura'] },
+      { k: 'sinal', l: 'Sinalização do local (A-18, R-19, marcas)', ops: ['Completa', 'Incompleta', 'Ausente'] }],
+      campos: [{ k: 'larg', l: 'Largura da pista (m)', tipo: 'num' }] },
+    radar: { cod: 'RAD', rotulo: (d) => 'Radar · ' + (d.tipo || '') + (d.vel ? ' · ' + d.vel + ' km/h' : ''), chips: [
+      { k: 'tipo', l: 'Tipo', ops: ['Fixo de velocidade', 'Lombada eletrônica', 'Avanço de sinal / parada', 'Velocidade média'] }],
+      campos: [{ k: 'vel', l: 'Velocidade fiscalizada (km/h)', tipo: 'num' }, { k: 'sentido', l: 'Sentido fiscalizado' },
+        { k: 'afericao', l: 'Última aferição', tipo: 'date' }, { k: 'validadeAf', l: 'Aferição válida até', tipo: 'date' }, { k: 'equip', l: 'Nº do equipamento / operadora' }] },
+    lamina: { cod: 'LAM', rotulo: (d) => 'Lâmina de defensa · ' + (d.tipo || ''), chips: [
+      { k: 'tipo', l: 'Tipo', ops: ['Maleável simples', 'Maleável dupla', 'Semimaleável'] }],
+      campos: [{ k: 'trecho', l: 'RD do trecho de defensa (se houver)' }] },
+    manut: { cod: 'MAN' },
+  };
+  const MANUT = ['Substituição de lâminas', 'Substituição de TAE', 'Troca de postes / espaçadores', 'Realinhamento', 'Repintura', 'Recomposição', 'Aferição', 'Limpeza', 'Outra'];
+  function mostraManut() {
+    const t = fv.mtipo; if (!$('mn-qtd-w')) return;
+    $('mn-qtd-w').style.display = ['Substituição de lâminas', 'Substituição de TAE', 'Troca de postes / espaçadores'].includes(t) ? '' : 'none';
+    $('mn-qtd-l').textContent = t === 'Substituição de lâminas' ? 'Quantidade de lâminas (4 m cada)' : 'Quantidade';
+    $('mn-val-w').style.display = t === 'Aferição' ? '' : 'none';
+  }
+  function formExtra(g, title, ev) {
+    const s = Core.S(); const d = (ev && ev.dados) || {}; const X = EXTRAS[g];
+    const xchips = (k, ops, v) => `<div class="chips" id="sv-ch-${k}">${ops.map(o => `<button type="button" class="chip ${o === v ? 'sel' : ''}" data-v="${esc(o)}" onclick="SV._xc('${k}',this)">${esc(o)}</button>`).join('')}</div>`;
+    fv = {};
+    if (g === 'manut') {
+      fv.mtipo = d.manut || 'Substituição de lâminas';
+      const umAno = new Date(); umAno.setFullYear(umAno.getFullYear() + 1);
+      UI.modal(title, `${cabPos(s)}
+        <div class="field"><label>RD do ativo (placa, defensa, lâmina, lombada, radar)</label><div style="display:flex;gap:6px"><input class="inp" id="mn-rd" inputmode="numeric" value="${esc(d.rd || d.ra || '')}" placeholder="RD-${RD.dr()}.000.000.000" onblur="this.value=/^R\.?A/i.test(this.value)?this.value:RD.fmt(this.value)"><button type="button" class="btn-sm n" onclick="SV.lerQRManut()">📷 QR</button></div></div>
+        <div class="field"><label>Serviço</label>${xchips('mtipo', MANUT, fv.mtipo)}</div>
+        <div class="fgrid"><div class="field"><label>Data do serviço</label><input class="inp" type="date" id="mn-data" value="${esc(d.data || hojeISO())}"></div>
+          <div class="field" id="mn-qtd-w"><label id="mn-qtd-l">Quantidade</label><input class="inp" id="mn-qtd" inputmode="decimal" value="${d.qtd == null ? '' : d.qtd}"></div>
+          <div class="field" id="mn-val-w"><label>Aferição válida até</label><input class="inp" type="date" id="mn-val" value="${esc(d.validade || umAno.toISOString().slice(0, 10))}"></div></div>
+        <div class="field"><label>Observação</label><textarea class="inp" id="sv-obs" rows="2" placeholder="ex.: 3 lâminas trocadas após abalroamento; empresa X">${esc(ev ? ev.obs : '')}</textarea></div>
+        ${blocoFoto()}
+        <button class="btn-full" onclick="SV.salvarExtra('manut')">✓ Salvar manutenção</button>`);
+      mostraManut(); marcar(); return;
+    }
+    (X.chips || []).forEach(c => { fv[c.k] = d[c.k] || c.ops[0]; });
+    const campo = (c) => `<div class="field"><label>${esc(c.l)}</label><input class="inp" id="sx-${c.k}" ${c.tipo === 'num' ? 'inputmode="decimal"' : ''} ${c.tipo === 'date' ? 'type="date"' : ''} value="${esc(d[c.k] == null ? '' : d[c.k])}"></div>`;
+    UI.modal(title, `${cabPos(s)}
+      ${(X.chips || []).map(c => `<div class="field"><label>${esc(c.l)}</label>${xchips(c.k, c.ops, fv[c.k])}</div>`).join('')}
+      <div class="fgrid">${(X.campos || []).map(campo).join('')}</div>
+      ${RD.bloco(d, g === 'radar' ? 'radar' : g === 'lomb' ? 'lombada' : 'lâmina')}
+      ${chipsLado()}${chipsEstado()}
+      <div class="field"><label>Observação</label><textarea class="inp" id="sv-obs" rows="2">${esc(ev ? ev.obs : '')}</textarea></div>
+      ${blocoFoto()}
+      <button class="btn-full" onclick="SV.salvarExtra('${g}')">✓ Salvar</button>`);
+    if (g === 'radar' && $('sx-afericao')) $('sx-afericao').onchange = () => { const v = $('sx-afericao').value; if (v && !$('sx-validadeAf').value) { const x = new Date(v); x.setFullYear(x.getFullYear() + 1); $('sx-validadeAf').value = x.toISOString().slice(0, 10); } };
     marcar();
   }
   function iniciaForm(s) { frozen = Core.pos(s); editId = null; fotos = []; estado = 'Bom'; lado = (s.params && s.params.lados === 'Esquerdo') ? (s.params.pista === 'Dupla' ? 'CC' : 'E') : 'D'; }
@@ -354,7 +423,7 @@
   function salvar(data) {
     const s = Core.S();
     if (editId) { const ev = s.eventos.find(e => e.id === editId); Object.assign(ev, data, { fotos: fotos.slice() }); Core.updateEvent(ev); }
-    else { const ev = Core.addEvent(Object.assign(data, { fotos: fotos.slice() }), frozen); toast(Core.codigo(s, ev) + ' · ' + data.rotulo + ' · ' + estado); }
+    else { const ev = Core.addEvent(Object.assign(data, { fotos: fotos.slice() }), frozen); toast(Core.codigo(s, ev) + ' · ' + data.rotulo + (data.grupo !== 'manut' ? ' · ' + estado : '')); }
     editId = null; fotos = []; UI.closeModal();
   }
 
@@ -394,8 +463,9 @@
       if (codSel !== '__outro') localStorage.setItem('sv_ult_' + cat, cod);
       localStorage.setItem('sv_ult_sup', fv.sup); localStorage.setItem('sv_ult_supmat', fv.supMat);
       const bom = estado === 'Bom';
+      const r = RD.ler(); if (!r) return;
       salvar({ grupo: 'placa', cod: cat, rotulo: cod, obs: bom ? '' : val('sv-obs').trim(),
-        dados: { cat, codigo: cod, legenda: pedeTexto(codSel, cat) ? val('sv-leg').trim() : '', lado, estado, larg: numOrNull('sv-lg'), alt: numOrNull('sv-al'), altLivre: numOrNull('sv-hl'), afast: numOrNull('sv-af'),
+        dados: { ...r, cat, codigo: cod, legenda: pedeTexto(codSel, cat) ? val('sv-leg').trim() : '', lado, estado, larg: numOrNull('sv-lg'), alt: numOrNull('sv-al'), altLivre: numOrNull('sv-hl'), afast: numOrNull('sv-af'),
           suporte: fv.sup, supMat: fv.supMat, secao: fv.secao, pelicula: bom ? 'Não verificada' : fv.pel, tipoDER: ['R', 'A'].includes(cat) ? tipoDER(Core.S().params) : null } });
     },
     iniSeg(elem) { const s = Core.S(); if (!s) return; iniciaForm(s); formSeg('▶ Início ' + SEGS[elem].n.toLowerCase(), null, elem, false); },
@@ -417,13 +487,39 @@
         const ini = s.eventos.find(e => e.grupo === 'seg' && e.dados.ini && e.dados.sid === ev.dados.sid); if (ini) ini.dados.estado = estado;
         Core.updateEvent(ev); editId = null; fotos = []; UI.closeModal(); toast('Trecho fechado'); return;
       }
-      if (editId) { const ev = Core.S().eventos.find(e => e.id === editId); salvar({ rotulo: 'Início ' + SEGS[elem].n.toLowerCase() + ' · ' + LADOS[lado].toLowerCase(), obs: val('sv-obs').trim(), dados: Object.assign({}, ev.dados, { lado, tipo: val('sv-st'), estado }) }); return; }
+      const r = RD.ler(); if (!r) return;
+      if (editId) { const ev = Core.S().eventos.find(e => e.id === editId); salvar({ rotulo: 'Início ' + SEGS[elem].n.toLowerCase() + ' · ' + LADOS[lado].toLowerCase(), obs: val('sv-obs').trim(), dados: Object.assign({}, ev.dados, r, { lado, tipo: val('sv-st'), estado }) }); return; }
       salvar({ grupo: 'seg', cod: elem, rotulo: 'Início ' + SEGS[elem].n.toLowerCase() + ' · ' + LADOS[lado].toLowerCase(), obs: val('sv-obs').trim(),
-        dados: { sid: uid(), ini: true, elem, lado, tipo: val('sv-st'), estado } });
+        dados: { ...r, sid: uid(), ini: true, elem, lado, tipo: val('sv-st'), estado } });
     },
     disp() { const s = Core.S(); if (!s) return; iniciaForm(s); formDisp('🛡️ Dispositivo', null); },
     salvarDisp() {
-      salvar({ grupo: 'disp', cod: 'DISP', rotulo: val('sv-dp'), obs: val('sv-obs').trim(), dados: { lado, estado } });
+      const r = RD.ler(); if (!r) return;
+      salvar({ grupo: 'disp', cod: 'DISP', rotulo: val('sv-dp'), obs: val('sv-obs').trim(), dados: { ...r, lado, estado } });
+    },
+    // ── lombada, radar, lâmina de defensa e manutenção ──
+    lomb() { const s = Core.S(); if (!s) return; iniciaForm(s); formExtra('lomb', '〰️ Lombada', null); },
+    radar() { const s = Core.S(); if (!s) return; iniciaForm(s); formExtra('radar', '📸 Radar', null); },
+    lamina() { const s = Core.S(); if (!s) return; iniciaForm(s); formExtra('lamina', '🛡️ Lâmina de defensa (4 m)', null); },
+    manut() { const s = Core.S(); if (!s) return; iniciaForm(s); formExtra('manut', '🔧 Manutenção', null); },
+    _xc(k, b) { fv[k] = b.dataset.v; document.querySelectorAll('#sv-ch-' + k + ' .chip').forEach(x => x.classList.toggle('sel', x === b)); if (k === 'mtipo') mostraManut(); },
+    lerQRManut() { RD.lerQR('mn-rd', t => { const v = /^R\.?A/i.test(t) ? t : RD.fmt(t); $('mn-rd').value = v; toast('Lido: ' + v); }); },
+    salvarExtra(g) {
+      const X = EXTRAS[g]; const d = {};
+      (X.chips || []).forEach(c => { d[c.k] = fv[c.k]; });
+      (X.campos || []).forEach(c => { d[c.k] = c.tipo === 'num' ? numOrNull('sx-' + c.k) : val('sx-' + c.k).trim(); });
+      if (g === 'manut') {
+        const rd = val('mn-rd').trim(); d.rd = /^R\.?A/i.test(rd) ? '' : RD.fmt(rd); if (/^R\.?A/i.test(rd)) d.ra = rd;
+        if (!d.rd && !d.ra) { toast('Informe ou leia o RD do ativo'); return; }
+        if (d.rd && !RD.valido(d.rd)) { toast('⚠️ RD inválido'); return; }
+        d.manut = fv.mtipo; d.data = val('mn-data') || new Date().toISOString().slice(0, 10);
+        if (fv.mtipo === 'Aferição') d.validade = val('mn-val');
+        d.qtd = numOrNull('mn-qtd');
+        salvar({ grupo: 'manut', cod: 'MAN', rotulo: 'Manutenção · ' + fv.mtipo, obs: val('sv-obs').trim(), dados: Object.assign(d, { estado: '' }) });
+        return;
+      }
+      const r = RD.ler(); if (!r) return;
+      salvar({ grupo: g, cod: X.cod, rotulo: X.rotulo(d), obs: val('sv-obs').trim(), dados: Object.assign(d, r, { lado, estado }) });
     },
     // ── catálogo de placas editável ──
     editarCatalogo() {
