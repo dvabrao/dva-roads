@@ -544,9 +544,7 @@ async function consultaGoogle(env, b) {
   const lista = [env.GEMINI_MODELO_BUSCA, env.GEMINI_MODELO, 'gemini-flash-latest', 'gemini-3.6-flash', 'gemini-3.8-flash'].filter((m, i, a) => m && a.indexOf(m) === i);
   let ultimo;
   // primeiro com busca no Google; se a cota da busca acabar, responde sem ela (avisando)
-  const tentativas = [];
-  for (const m of lista) tentativas.push([m, true]);
-  for (const m of lista) tentativas.push([m, false]);
+  const tentativas = [[lista[0], true], ...lista.slice(0, 3).map(m => [m, false])];
   for (const [modelo, busca] of tentativas) {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY },
