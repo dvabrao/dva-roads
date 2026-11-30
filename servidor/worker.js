@@ -174,6 +174,12 @@ async function esquema(db) {
     db.prepare(`CREATE TABLE IF NOT EXISTS fotos (cliente TEXT NOT NULL, sessao TEXT NOT NULL, nome TEXT NOT NULL, img BLOB,
       PRIMARY KEY (cliente, sessao, nome))`),
     db.prepare(`CREATE TABLE IF NOT EXISTS config (k TEXT PRIMARY KEY, v TEXT)`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS ativos (cliente TEXT, rd TEXT, grupo TEXT, item TEXT, rodovia TEXT, posicao TEXT, km REAL, lado TEXT, lat REAL, lon REAL,
+      instal TEXT, situacao TEXT, motivo TEXT, substitui TEXT, substituido_por TEXT, inativado_em TEXT, ra TEXT, estado TEXT, extra TEXT,
+      sessao TEXT, evento TEXT, t INTEGER, atualizado INTEGER, PRIMARY KEY (cliente, rd))`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS manutencoes (cliente TEXT, sessao TEXT, evento TEXT, rd TEXT, ra TEXT, tipo TEXT, data TEXT, qtd REAL, validade TEXT,
+      obs TEXT, fotos INTEGER, t INTEGER, PRIMARY KEY (cliente, sessao, evento))`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS lotes (id INTEGER PRIMARY KEY AUTOINCREMENT, dr TEXT, ini INTEGER, fim INTEGER, qtd INTEGER, criado INTEGER, por TEXT, obs TEXT)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS chaves (assin TEXT PRIMARY KEY, cliente TEXT, usuario TEXT, gestor INTEGER, modulos TEXT, validade TEXT,
       emitida TEXT, chave TEXT, criado INTEGER, ultimo INTEGER, revogada INTEGER, obs TEXT)`),
   ]);
@@ -199,6 +205,7 @@ async function nuvemSessao(env, b, ctx) {
     meta=excluded.meta, eventos=excluded.eventos, trajeto=excluded.trajeto, usuario=excluded.usuario`).bind(
     lic.c, s.id, s.modulo || '', s.nome || '', s.rodovia || '', p.tipo || '', p.orgao || '', s.ini || 0, s.fim || null,
     Date.now(), (s.eventos || []).length, JSON.stringify(meta), eventos, trajeto, lic.u || '').run();
+  try { await registraAtivos(env, lic.c, s); } catch (e) { /* o cadastro de ativos não impede o envio */ }
   if (ctx && await driveLigado(env)) {
     // cria a pasta da sessão já (as fotos chegam logo depois); o resto da cópia segue em segundo plano
     try { const tok = await tokenDrive(env); if (tok) await dirSessao(env, tok, lic.c, { id: s.id, nome: s.nome, ini: s.ini }); } catch (e) {}
@@ -402,6 +409,92 @@ async function driveRetorno(env, url) {
   return pg(`Conectado${conta ? ' à conta <b>' + conta.replace(/[<>&"]/g, '') + '</b>' : ''}. No painel, toque em <b>Copiar tudo para o Drive</b> para levar o que já foi enviado. Os próximos envios do app serão copiados sozinhos.`, true);
 }
 
+// ── ativos com RD (Registro DER): placas, defensas, lâminas, lombadas, radares ───────
+//  Montado a partir das sessões enviadas. Substituição: o RD anterior fica inativo, com motivo e vínculo ao novo.
+const ROTULO_GRUPO = { placa: 'Placa', seg: 'Defensa / barreira', disp: 'Dispositivo', lomb: 'Lombada', radar: 'Radar', lamina: 'Lâmina de defensa' };
+async function registraAtivos(env, cli, s) {
+  const ops = [], agora = Date.now();
+  for (const ev of s.eventos || []) {
+    const d = ev.dados || {};
+    if (ev.grupo === 'manut') {
+      if (!d.rd && !d.ra) continue;
+      ops.push(env.DB.prepare(`INSERT OR REPLACE INTO manutencoes VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).bind(cli, s.id, String(ev.id), d.rd || '', d.ra || '', d.manut || '',
+        d.data || '', d.qtd == null ? null : +d.qtd, d.validade || '', ev.obs || '', (ev.fotos || []).length, ev.t || 0));
+      continue;
+    }
+    if (!d.rd || (ev.grupo === 'seg' && !d.ini)) continue;
+    const extra = {}; ['tipo', 'vel', 'sentido', 'afericao', 'validadeAf', 'equip', 'pintura', 'sinal', 'legenda', 'trecho', 'larg', 'alt', 'suporte', 'pelicula'].forEach(k => { if (d[k] != null && d[k] !== '') extra[k] = d[k]; });
+    const inativa = d.situacao === 'Inativa';
+    ops.push(env.DB.prepare(`INSERT INTO ativos (cliente,rd,grupo,item,rodovia,posicao,km,lado,lat,lon,instal,situacao,motivo,substitui,substituido_por,inativado_em,ra,estado,extra,sessao,evento,t,atualizado)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,?,?,?,?,?,?,?,?) ON CONFLICT(cliente,rd) DO UPDATE SET grupo=excluded.grupo, item=excluded.item, rodovia=excluded.rodovia,
+      posicao=excluded.posicao, km=excluded.km, lado=excluded.lado, lat=excluded.lat, lon=excluded.lon, instal=COALESCE(NULLIF(excluded.instal,''),ativos.instal),
+      situacao=CASE WHEN ativos.substituido_por IS NOT NULL THEN 'Inativa' ELSE excluded.situacao END,
+      motivo=CASE WHEN ativos.substituido_por IS NOT NULL THEN ativos.motivo ELSE excluded.motivo END,
+      substitui=COALESCE(NULLIF(excluded.substitui,''),ativos.substitui), inativado_em=CASE WHEN ativos.substituido_por IS NOT NULL THEN ativos.inativado_em ELSE excluded.inativado_em END,
+      ra=COALESCE(NULLIF(excluded.ra,''),ativos.ra), estado=excluded.estado, extra=excluded.extra, sessao=excluded.sessao, evento=excluded.evento, t=excluded.t, atualizado=excluded.atualizado
+      WHERE excluded.t >= ativos.t OR ativos.t IS NULL`)
+      .bind(cli, d.rd, ev.grupo, ev.item || ev.rotulo || '', s.rodovia || '', ev.posicao || '', ev.km == null ? null : +ev.km, ev.ladoTxt || d.lado || '', ev.lat || null, ev.lon || null,
+        d.instal || '', d.situacao || 'Ativa', inativa ? (d.motivo || '') : '', d.substitui || '', inativa ? new Date(ev.t || agora).toISOString().slice(0, 10) : '',
+        d.ra || '', d.estado || '', JSON.stringify(extra), s.id, String(ev.id), ev.t || 0, agora));
+    if (d.substitui) {
+      const quando = d.instal || new Date(ev.t || agora).toISOString().slice(0, 10);
+      // a anterior pode ainda não estar no banco: cria o registro dela já inativo
+      ops.push(env.DB.prepare(`INSERT INTO ativos (cliente,rd,grupo,item,rodovia,posicao,km,lado,lat,lon,instal,situacao,motivo,substitui,substituido_por,inativado_em,ra,estado,extra,sessao,evento,t,atualizado)
+        VALUES (?,?,?,?,?,?,?,?,?,?,'','Inativa',?,'',?,?,'','','{}',?,?,0,?) ON CONFLICT(cliente,rd) DO UPDATE SET situacao='Inativa', motivo=excluded.motivo,
+        substituido_por=excluded.substituido_por, inativado_em=excluded.inativado_em, atualizado=excluded.atualizado`)
+        .bind(cli, d.substitui, ev.grupo, ev.item || ev.rotulo || '', s.rodovia || '', ev.posicao || '', ev.km == null ? null : +ev.km, ev.ladoTxt || d.lado || '', ev.lat || null, ev.lon || null,
+          d.motivoSubst || '', d.rd, quando, s.id, String(ev.id), agora));
+    }
+  }
+  for (let i = 0; i < ops.length; i += 50) await env.DB.batch(ops.slice(i, i + 50));
+}
+async function apiAtivos(env, rota, b, lic, cli) {
+  const w = cli ? ' WHERE cliente=?' : '', v = cli ? [cli] : [];
+  if (rota === 'ativos') {
+    const r = await env.DB.prepare(`SELECT cliente,rd,grupo,item,rodovia,posicao,km,lado,lat,lon,instal,situacao,motivo,substitui,substituido_por,inativado_em,ra,estado,extra,t FROM ativos${w} ORDER BY rd LIMIT 20000`).bind(...v).all();
+    const m = await env.DB.prepare(`SELECT cliente,rd,ra,tipo,data,qtd,validade,obs,t FROM manutencoes${w} ORDER BY data DESC LIMIT 20000`).bind(...v).all();
+    return json({ ativos: r.results || [], manutencoes: m.results || [] });
+  }
+  if (rota === 'ativo') {
+    const rd = String(b.rd || '').trim(); if (!rd) return json({ erro: 'Informe o RD.' }, 400);
+    const pega = async (x) => (await env.DB.prepare(`SELECT * FROM ativos WHERE rd=?${cli ? ' AND cliente=?' : ''}`).bind(x, ...v).first());
+    let a = await pega(rd);
+    if (!a) { a = await env.DB.prepare(`SELECT * FROM ativos WHERE ra=?${cli ? ' AND cliente=?' : ''}`).bind(rd, ...v).first(); }
+    if (!a) return json({ erro: 'RD não encontrado.' }, 404);
+    // cadeia: anteriores e posteriores no mesmo local
+    const cadeia = [a]; let x = a, n = 0;
+    while (x.substitui && n++ < 30) { const y = await pega(x.substitui); if (!y) { cadeia.unshift({ rd: x.substitui, situacao: 'Inativa', item: '(sem cadastro)' }); break; } cadeia.unshift(y); x = y; }
+    x = a; n = 0;
+    while (x.substituido_por && n++ < 30) { const y = await pega(x.substituido_por); if (!y) break; cadeia.push(y); x = y; }
+    const rds = cadeia.map(c => c.rd);
+    const m = await env.DB.prepare(`SELECT * FROM manutencoes WHERE (rd IN (${rds.map(() => '?').join(',')})${a.ra ? ' OR ra=?' : ''})${cli ? ' AND cliente=?' : ''} ORDER BY data DESC`)
+      .bind(...rds, ...(a.ra ? [a.ra] : []), ...v).all();
+    // fotos do registro (evento de origem de cada RD)
+    const fotos = [];
+    for (const c of cadeia) {
+      if (!c.sessao) continue;
+      const sr = await env.DB.prepare('SELECT eventos FROM sessoes WHERE cliente=? AND id=?').bind(c.cliente || a.cliente, c.sessao).first(); if (!sr) continue;
+      const ev = JSON.parse(sr.eventos || '[]').find(e => String(e.id) === String(c.evento));
+      if (ev) (ev.fotos || []).forEach(f => fotos.push({ rd: c.rd, cliente: c.cliente || a.cliente, sessao: c.sessao, nome: f }));
+    }
+    return json({ ativo: a, cadeia, manutencoes: m.results || [], fotos });
+  }
+  if (rota === 'lotes-lista') {
+    const r = await env.DB.prepare('SELECT * FROM lotes ORDER BY id DESC LIMIT 200').all();
+    return json({ lotes: r.results || [] });
+  }
+  if (rota === 'lotes-criar') {
+    if (!lic.admin) return json({ erro: 'Só o administrador.' }, 403);
+    const dr = String(b.dr || '08').replace(/\D/g, '').padStart(2, '0').slice(-2), qtd = Math.max(1, Math.min(2000, parseInt(b.qtd) || 0));
+    const u = await env.DB.prepare('SELECT MAX(fim) m FROM lotes WHERE dr=?').bind(dr).first();
+    const ini = ((u && u.m) || 0) + 1, fim = ini + qtd - 1;
+    if (fim > 999999999) return json({ erro: 'Faixa esgotada.' }, 400);
+    await env.DB.prepare('INSERT INTO lotes (dr,ini,fim,qtd,criado,por,obs) VALUES (?,?,?,?,?,?,?)').bind(dr, ini, fim, qtd, Date.now(), lic.u || lic.c, String(b.obs || '').slice(0, 200)).run();
+    return json({ ok: true, dr, ini, fim });
+  }
+  return json({ erro: 'Rota não encontrada.' }, 404);
+}
+
 // ── usuários e chaves de acesso (painel do administrador) ─────────
 const b64uEnc = (u8) => btoa(String.fromCharCode(...u8)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const MODULOS = ['marcozero', 'slir', 'sh', 'sv', 'dg'];
@@ -473,6 +566,7 @@ async function api(env, rota, b, url) {
   if (rota === 'login') return json({ cliente: lic.c, usuario: lic.u || '', gestor: !!lic.g, admin: lic.admin, modulos: lic.m, validade: lic.v });
   if (rota.startsWith('drive-')) return lic.admin ? apiDrive(env, rota, b, url) : json({ erro: 'Só o administrador.' }, 403);
   if (rota.startsWith('chaves-')) return lic.admin ? apiChaves(env, rota, b, lic) : json({ erro: 'Só o administrador.' }, 403);
+  if (rota === 'ativos' || rota === 'ativo' || rota.startsWith('lotes-')) return apiAtivos(env, rota, b, lic, cli);
   if (rota === 'sessoes') {
     const f = filtro('');
     const q = `SELECT cliente,id,modulo,nome,rodovia,tipo,orgao,ini,fim,atualizado,nitens,usuario FROM sessoes ${f.w.length ? 'WHERE ' + f.w.join(' AND ') : ''} ORDER BY ini DESC`;

@@ -47,6 +47,7 @@ td{padding:7px 8px;border-bottom:1px solid #EEF1F5;vertical-align:middle}tr:hove
 <header><h1>DVA <b>ROADS</b> · Painel</h1><span class="cli" id="h-cli"></span><span class="sp"></span>
   <nav id="nav" style="display:none" class="row">
     <button data-t="inv" class="on" onclick="aba('inv')">📋 Inventário</button>
+    <button data-t="rd" onclick="aba('rd')">🏷️ Ativos (RD)</button>
     <button data-t="dg" onclick="aba('dg')">📐 DVA Placas</button>
     <button data-t="us" id="b-us" style="display:none" onclick="aba('us')">👥 Usuários e chaves</button>
     <button onclick="window.open('https://github.com/dvabrao/dva-roads/releases/latest','_blank')">📱 Baixar app</button>
@@ -91,6 +92,32 @@ td{padding:7px 8px;border-bottom:1px solid #EEF1F5;vertical-align:middle}tr:hove
           <th onclick="ordena('codigo')">Cód.</th><th onclick="ordena('km')">Posição</th><th onclick="ordena('item')">Item</th><th onclick="ordena('lado')">Lado</th><th onclick="ordena('estado')">Estado</th><th>📷</th>
         </tr></thead><tbody id="tb"></tbody></table></div></div>
     </div>
+  </div>
+</div>
+<div id="rdw" style="display:none">
+  <div class="card"><div class="kpis" id="rd-kpis"></div></div>
+  <div class="card">
+    <div class="filtros">
+      <div><div class="lbl">Buscar (RD, RA, placa, rodovia)</div><input id="rd-q" placeholder="ex.: 08.000.012.345 ou R-19" oninput="rdLista()"></div>
+      <div><div class="lbl">Tipo</div><select id="rd-g" onchange="rdLista()"></select></div>
+      <div><div class="lbl">Situação</div><select id="rd-s" onchange="rdLista()"><option value="">Todas</option><option>Ativa</option><option>Projetada</option><option>Inativa</option></select></div>
+      <div><div class="lbl">Rodovia</div><select id="rd-r" onchange="rdLista()"></select></div>
+    </div>
+    <div class="row" style="margin-top:10px"><span class="muted" id="rd-cont"></span><span style="flex:1"></span><button class="btn g" onclick="rdExcel()">⬇ Excel dos ativos</button></div>
+  </div>
+  <div class="card" id="rd-rel"></div>
+  <div class="card"><div class="tw"><table><thead><tr><th>RD</th><th>Item</th><th>Tipo</th><th>Rodovia · posição</th><th>Instalação</th><th>Situação</th><th>Vínculo</th></tr></thead><tbody id="rd-tb"></tbody></table></div></div>
+  <div class="card" id="et-card" style="display:none">
+    <div class="lbl">🏷️ Etiquetas QR (lotes com numeração reservada)</div>
+    <div class="filtros" style="margin-top:8px">
+      <div><div class="lbl">Divisão Regional</div><input id="et-dr" value="08" maxlength="2"></div>
+      <div><div class="lbl">Quantidade</div><input id="et-q" type="number" value="140" min="1" max="2000"></div>
+      <div><div class="lbl">Telefone na etiqueta</div><input id="et-tel" placeholder="ex.: Ouvidoria 0800 ..."></div>
+      <div><div class="lbl">Observação do lote</div><input id="et-obs" placeholder="ex.: SP-330 contrato 123"></div>
+    </div>
+    <div class="row" style="margin-top:10px"><button class="btn y" onclick="etCriar()">Reservar números e gerar etiquetas</button><span class="muted" id="et-msg"></span></div>
+    <div class="tw" style="margin-top:10px"><table><thead><tr><th>Lote</th><th>Faixa</th><th>Qtd</th><th>Criado</th><th>Obs</th><th></th></tr></thead><tbody id="et-tb"></tbody></table></div>
+    <p class="muted" style="margin-top:8px">Folha A4 com 14 etiquetas de 100 × 40 mm. Abre pronta para imprimir ou salvar em PDF. Os números de um lote nunca se repetem em outro.</p>
   </div>
 </div>
 <div id="usw" style="display:none">
@@ -248,11 +275,119 @@ const MODS = { marcozero: 'Marco Zero', slir: 'SLIR', sh: 'Sinalização Horizon
 let chaves = [], minha = '';
 function aba(t) {
   document.querySelectorAll('#nav button[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === t));
-  $('app').style.display = t === 'inv' ? 'block' : 'none'; $('usw').style.display = t === 'us' ? 'block' : 'none';
+  $('app').style.display = t === 'inv' ? 'block' : 'none'; $('usw').style.display = t === 'us' ? 'block' : 'none'; $('rdw').style.display = t === 'rd' ? 'block' : 'none';
+  if (t === 'rd') rdCarrega();
   $('dgw').style.display = t === 'dg' ? 'block' : 'none';
   document.documentElement.style.setProperty('--hh', document.querySelector('header').offsetHeight + 'px');
   if (t === 'dg' && !$('dgw').firstChild) $('dgw').innerHTML = `<iframe src="https://dvabrao.github.io/dva-roads/placas.html#k=${encodeURIComponent(chave)}" allow="clipboard-write"></iframe>`;
   if (t === 'us') { carregaChaves(); driveStatus(); }
+}
+// ── ativos com RD ──
+let ativos = [], manuts = [];
+const GRUPOS = { placa: 'Placa', seg: 'Defensa / barreira', disp: 'Dispositivo', lomb: 'Lombada', radar: 'Radar', lamina: 'Lâmina de defensa' };
+const dbr = (v) => v ? String(v).slice(0, 10).split('-').reverse().join('/') : '';
+const idade = (v) => { if (!v) return null; const a = (Date.now() - new Date(v).getTime()) / 31557600000; return a >= 0 ? a : null; };
+async function rdCarrega() {
+  $('et-card').style.display = info.admin ? '' : 'none';
+  let d; try { d = await post('ativos'); } catch (e) { $('rd-tb').innerHTML = `<tr><td colspan="7">⚠️ ${esc(e.message)}</td></tr>`; return; }
+  ativos = d.ativos; manuts = d.manutencoes;
+  const op = (id, l, t) => { const v = $(id).value; $(id).innerHTML = `<option value="">${t}</option>` + [...new Set(l.filter(Boolean))].sort().map(x => `<option value="${esc(x)}">${esc(GRUPOS[x] || x)}</option>`).join(''); $(id).value = v; };
+  op('rd-g', ativos.map(a => a.grupo), 'Todos'); op('rd-r', ativos.map(a => a.rodovia), 'Todas');
+  rdLista(); if (info.admin) etLista();
+}
+function rdFiltrados() {
+  const q = ($('rd-q').value || '').toLowerCase().replace(/^rd-?/, ''), g = $('rd-g').value, si = $('rd-s').value, r = $('rd-r').value;
+  return ativos.filter(a => (!g || a.grupo === g) && (!si || a.situacao === si) && (!r || a.rodovia === r) &&
+    (!q || [a.rd, a.ra, a.item, a.rodovia, a.posicao].join(' ').toLowerCase().includes(q)));
+}
+function rdLista() {
+  const l = rdFiltrados(), hoje = new Date().toISOString().slice(0, 10), em60 = new Date(Date.now() + 60 * 864e5).toISOString().slice(0, 10);
+  const n = (f) => l.filter(f).length;
+  const ida = l.map(a => idade(a.instal)).filter(x => x != null);
+  // aferições: última por radar
+  const af = {}; manuts.filter(m => m.tipo === 'Aferição' && m.validade).forEach(m => { const k = m.rd || m.ra; if (!af[k] || m.data > af[k].data) af[k] = m; });
+  ativos.filter(a => a.grupo === 'radar').forEach(a => { const x = JSON.parse(a.extra || '{}'); if (x.validadeAf && (!af[a.rd] || x.validadeAf > af[a.rd].validade)) af[a.rd] = { rd: a.rd, validade: x.validadeAf }; });
+  const vencendo = Object.values(af).filter(m => m.validade <= em60);
+  $('rd-kpis').innerHTML = [['Ativos cadastrados', l.length], ['Ativos', n(a => a.situacao === 'Ativa')], ['Inativos', n(a => a.situacao === 'Inativa')], ['Projetados', n(a => a.situacao === 'Projetada')],
+    ['Idade média (anos)', ida.length ? (ida.reduce((x, y) => x + y, 0) / ida.length).toFixed(1).replace('.', ',') : '—'], ['Aferições vencendo (60 dias)', vencendo.length]]
+    .map(([t, v]) => `<div class="kpi" style="cursor:default"><div class="n">${v}</div><div class="t">${t}</div></div>`).join('');
+  const mot = {}; l.filter(a => a.situacao === 'Inativa').forEach(a => { const k = a.motivo || 'sem motivo'; mot[k] = (mot[k] || 0) + 1; });
+  const fx = { 'até 2 anos': 0, '2 a 5 anos': 0, '5 a 7 anos': 0, 'mais de 7 anos': 0, 'sem data': 0 };
+  l.filter(a => a.situacao !== 'Inativa').forEach(a => { const i = idade(a.instal); fx[i == null ? 'sem data' : i < 2 ? 'até 2 anos' : i < 5 ? '2 a 5 anos' : i < 7 ? '5 a 7 anos' : 'mais de 7 anos']++; });
+  const mtipo = {}; manuts.forEach(m => { mtipo[m.tipo] = (mtipo[m.tipo] || 0) + 1; });
+  const bloco = (t, o) => `<div style="flex:1;min-width:220px"><div class="lbl">${t}</div>${Object.entries(o).filter(([, v]) => v).map(([k, v]) => `<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--b);padding:4px 0"><span>${esc(k)}</span><b>${v}</b></div>`).join('') || '<span class="muted">—</span>'}</div>`;
+  $('rd-rel').innerHTML = `<div class="row" style="align-items:flex-start;gap:24px;flex-wrap:wrap">${bloco('Inativos por motivo', mot)}${bloco('Idade dos ativos em uso', fx)}${bloco('Manutenções registradas', mtipo)}
+    ${bloco('Aferições vencidas ou a vencer', Object.fromEntries(vencendo.map(m => [m.rd || m.ra, (m.validade < hoje ? 'vencida ' : 'vence ') + dbr(m.validade)])))}</div>`;
+  $('rd-cont').textContent = l.length + ' ativo(s)';
+  $('rd-tb').innerHTML = l.slice(0, 1500).map(a => {
+    const i = idade(a.instal), tag = a.situacao === 'Inativa' ? 'r' : a.situacao === 'Projetada' ? 'a' : 'ok';
+    return `<tr onclick="rdFicha('${esc(a.rd)}')"><td style="white-space:nowrap"><b>${esc(a.rd)}</b>${a.ra ? `<br><span class="muted">${esc(a.ra)}</span>` : ''}</td><td>${esc(a.item || '')}</td><td>${esc(GRUPOS[a.grupo] || a.grupo || '')}</td>
+      <td>${esc(a.rodovia || '')} · ${esc(a.posicao || '')}<br><span class="muted">${esc(a.lado || '')}</span></td><td>${a.instal ? dbr(a.instal) + `<br><span class="muted">${i.toFixed(1).replace('.', ',')} anos</span>` : '—'}</td>
+      <td><span class="tag ${tag}">${esc(a.situacao || '')}</span>${a.motivo ? `<br><span class="muted">${esc(a.motivo)}</span>` : ''}</td>
+      <td style="font-size:12px">${a.substitui ? 'substitui ' + esc(a.substitui) : ''}${a.substituido_por ? (a.substitui ? '<br>' : '') + 'trocada por ' + esc(a.substituido_por) : ''}</td></tr>`;
+  }).join('') || '<tr><td colspan="7" class="muted">Nenhum ativo com RD ainda. Os RDs entram aqui quando o app envia sessões com placas, defensas, lombadas ou radares numerados.</td></tr>';
+}
+async function rdFicha(rd) {
+  $('mbox').innerHTML = '<p class="muted">Carregando…</p>'; $('modal').style.display = 'flex';
+  let d; try { d = await post('ativo', { rd }); } catch (e) { $('mbox').innerHTML = '⚠️ ' + esc(e.message); return; }
+  const a = d.ativo, x = JSON.parse(a.extra || '{}');
+  const NOMES = { tipo: 'Tipo', vel: 'Velocidade (km/h)', sentido: 'Sentido', afericao: 'Última aferição', validadeAf: 'Aferição válida até', equip: 'Equipamento', pintura: 'Pintura', sinal: 'Sinalização', legenda: 'Texto', trecho: 'Trecho de defensa', larg: 'Largura (m)', alt: 'Altura (m)', suporte: 'Suporte', pelicula: 'Película' };
+  const lin = (k, v) => v ? `<tr><td class="muted" style="width:40%">${k}</td><td>${esc(v)}</td></tr>` : '';
+  const cad = d.cadeia.map(c => `<div style="border-left:4px solid ${c.rd === a.rd ? 'var(--y)' : c.situacao === 'Inativa' ? '#C62828' : '#2E7D32'};padding:6px 10px;margin:6px 0;background:#F7F9FC;border-radius:0 8px 8px 0;cursor:pointer" onclick="rdFicha('${esc(c.rd)}')">
+    <b>${esc(c.rd)}</b> · ${esc(c.item || '')} · <span class="tag ${c.situacao === 'Inativa' ? 'r' : 'ok'}">${esc(c.situacao || '')}</span>
+    <br><span class="muted">${c.instal ? 'instalada ' + dbr(c.instal) : 'instalação sem data'}${c.inativado_em ? ' · inativada ' + dbr(c.inativado_em) : ''}${c.motivo ? ' · ' + esc(c.motivo) : ''}</span></div>`).join('<div style="text-align:center;color:#999">↓ substituída por</div>');
+  const mn = d.manutencoes.map(m => `<tr><td>${dbr(m.data)}</td><td>${esc(m.tipo)}</td><td>${esc(m.rd || m.ra)}</td><td>${m.qtd == null ? '' : m.qtd}</td><td>${m.validade ? 'até ' + dbr(m.validade) : ''}</td><td>${esc(m.obs || '')}</td></tr>`).join('');
+  $('mbox').innerHTML = `<div class="row"><h2 style="margin:0">${esc(a.rd)}</h2><span class="tag ${a.situacao === 'Inativa' ? 'r' : 'ok'}">${esc(a.situacao)}</span><span style="flex:1"></span><button class="btn g" onclick="$('modal').style.display='none'">Fechar</button></div>
+    <p style="margin:4px 0 10px">${esc(a.item || '')} · ${esc(GRUPOS[a.grupo] || '')}</p>
+    <table>${lin('Rodovia · posição', (a.rodovia || '') + ' · ' + (a.posicao || ''))}${lin('Lado', a.lado)}${lin('Coordenadas', a.lat ? a.lat.toFixed(6) + ', ' + a.lon.toFixed(6) : '')}
+      ${lin('Instalação', a.instal ? dbr(a.instal) + ' (' + idade(a.instal).toFixed(1).replace('.', ',') + ' anos)' : 'desconhecida')}${lin('Estado de conservação', a.estado)}${lin('Código externo (RA)', a.ra)}
+      ${lin('Motivo da inativação', a.motivo)}${Object.entries(x).map(([k, v]) => lin(NOMES[k] || k, String(v))).join('')}</table>
+    ${a.lat ? `<p><a href="https://www.google.com/maps?q=${a.lat},${a.lon}" target="_blank">📍 Abrir no mapa</a></p>` : ''}
+    <div class="lbl" style="margin-top:12px">Histórico deste local (cadeia de substituições)</div>${cad}
+    <div class="lbl" style="margin-top:12px">Manutenções</div>${mn ? `<div class="tw"><table><thead><tr><th>Data</th><th>Serviço</th><th>RD</th><th>Qtd</th><th>Validade</th><th>Obs</th></tr></thead><tbody>${mn}</tbody></table></div>` : '<p class="muted">Nenhuma manutenção registrada.</p>'}
+    <div class="lbl" style="margin-top:12px">Fotos</div><div id="rd-fotos" class="row" style="flex-wrap:wrap">${d.fotos.length ? 'carregando…' : '<span class="muted">sem fotos</span>'}</div>`;
+  const out = [];
+  for (const f of d.fotos.slice(0, 12)) { try { const b = await post('foto', { sessao: f.sessao, nome: f.nome, cliente: f.cliente }); out.push(`<div><img class="ft" src="${URL.createObjectURL(b)}"><div class="muted" style="font-size:11px">${esc(f.rd)}</div></div>`); } catch (e) {} }
+  if (d.fotos.length && $('rd-fotos')) $('rd-fotos').innerHTML = out.join('') || '<span class="muted">fotos ainda não enviadas</span>';
+}
+function rdExcel() {
+  if (!window.XLSX) { alert('Biblioteca do Excel não carregou.'); return; }
+  const dados = rdFiltrados().map(a => { const x = JSON.parse(a.extra || '{}'); return { 'RD': a.rd, 'RA (externo)': a.ra, 'Item': a.item, 'Tipo': GRUPOS[a.grupo] || a.grupo, 'Rodovia': a.rodovia, 'Posição': a.posicao, 'Lado': a.lado,
+    'Latitude': a.lat, 'Longitude': a.lon, 'Instalação': dbr(a.instal), 'Idade (anos)': idade(a.instal) == null ? '' : +idade(a.instal).toFixed(1), 'Situação': a.situacao, 'Motivo': a.motivo,
+    'Inativada em': dbr(a.inativado_em), 'Substitui': a.substitui, 'Substituída por': a.substituido_por, 'Estado': a.estado, 'Detalhes': Object.entries(x).map(([k, v]) => k + ': ' + v).join('; ') }; });
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dados), 'Ativos');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(manuts.map(m => ({ 'Data': dbr(m.data), 'Serviço': m.tipo, 'RD': m.rd, 'RA': m.ra, 'Quantidade': m.qtd, 'Validade': dbr(m.validade), 'Obs': m.obs }))), 'Manutenções');
+  XLSX.writeFile(wb, 'DVA_Roads_ativos_RD_' + new Date().toISOString().slice(0, 10) + '.xlsx');
+}
+// ── etiquetas QR ──
+const rdTxt = (dr, n) => { const z = String(n).padStart(9, '0'); return 'RD-' + dr + '.' + z.slice(0, 3) + '.' + z.slice(3, 6) + '.' + z.slice(6); };
+async function etLista() {
+  let d; try { d = await post('lotes-lista'); } catch (e) { return; }
+  $('et-tb').innerHTML = d.lotes.map(l => `<tr style="cursor:default"><td>#${l.id}</td><td style="white-space:nowrap">${rdTxt(l.dr, l.ini)}<br>a ${rdTxt(l.dr, l.fim)}</td><td>${l.qtd}</td><td>${new Date(l.criado).toLocaleDateString('pt-BR')}</td><td>${esc(l.obs || '')}</td>
+    <td><button class="btn g" onclick="etImprimir('${l.dr}',${l.ini},${l.fim})">Imprimir</button></td></tr>`).join('') || '<tr><td colspan="6" class="muted">Nenhum lote ainda.</td></tr>';
+}
+async function etCriar() {
+  const q = parseInt($('et-q').value) || 0; if (q < 1) return;
+  if (!confirm(`Reservar ${q} números novos para a DR ${$('et-dr').value}? Eles ficam registrados e não serão usados de novo.`)) return;
+  let d; try { d = await post('lotes-criar', { dr: $('et-dr').value, qtd: q, obs: $('et-obs').value }); } catch (e) { $('et-msg').textContent = '⚠️ ' + e.message; return; }
+  $('et-msg').textContent = `✅ ${rdTxt(d.dr, d.ini)} a ${rdTxt(d.dr, d.fim)}`; etLista(); etImprimir(d.dr, d.ini, d.fim);
+}
+function etImprimir(dr, ini, fim) {
+  const tel = esc($('et-tel').value || '');
+  const qr = (t) => { const q = qrcode(0, 'Q'); q.addData(t); q.make(); return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); };
+  const et = []; for (let n = ini; n <= fim; n++) { const t = rdTxt(dr, n);
+    et.push(`<div class="et"><div class="qr">${qr(t)}</div><div class="id"><b>DER</b><span>Departamento de<br>Estradas de Rodagem</span>${tel ? `<i>${tel}</i>` : ''}</div><div class="num">${t}</div></div>`); }
+  const w = window.open('', '_blank');
+  w.document.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Etiquetas ${rdTxt(dr, ini)}</title><style>
+    @page{size:A4;margin:8mm 5mm}body{margin:0;font-family:Arial,Helvetica,sans-serif}.fl{display:grid;grid-template-columns:100mm 100mm;grid-auto-rows:40mm;gap:0.5mm 0}
+    .et{position:relative;width:100mm;height:40mm;box-sizing:border-box;border:0.3mm solid #ccc;border-radius:3mm;overflow:hidden;break-inside:avoid}
+    .qr{position:absolute;left:2mm;top:2mm;width:24mm;height:24mm}.qr svg{width:100%;height:100%}
+    .id{position:absolute;left:30mm;top:3mm;right:2mm;color:#111D3D}.id b{font-size:30pt;line-height:1;margin-right:2mm;vertical-align:top}.id span{display:inline-block;font-size:8pt;line-height:1.15;margin-top:1.5mm}
+    .id i{display:block;font-style:normal;font-weight:bold;font-size:9pt;color:#333;margin-top:2mm}
+    .num{position:absolute;left:0;right:0;bottom:0;height:12mm;background:#FFCC00;font-weight:bold;font-size:20pt;display:flex;align-items:center;justify-content:center;letter-spacing:0.3mm}
+    @media screen{body{background:#eee;padding:10px}.fl{background:#fff;width:200mm;padding:4mm;margin:auto}.bt{text-align:center;margin:10px}}@media print{.bt{display:none}}
+  </style></head><body><div class="bt"><button onclick="print()" style="font-size:16px;padding:8px 18px">🖨️ Imprimir / salvar PDF</button></div><div class="fl">${et.join('')}</div></body></html>`);
+  w.document.close();
 }
 // ── usuários e chaves (só o administrador) ──
 async function carregaChaves() {
@@ -346,5 +481,6 @@ async function driveCopiar(tudo) {
 if (chave) { $('k').value = ''; entrar(); }
 $('k').addEventListener('keydown', e => { if (e.key === 'Enter') entrar(); });
 </script>
+<script>/*__QRCODE__*/</script>
 </body>
 </html>
