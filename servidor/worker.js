@@ -543,17 +543,21 @@ async function consultaGoogle(env, b) {
   if (b.imagem) parts.push({ inline_data: { mime_type: 'image/jpeg', data: b.imagem } });
   const lista = [env.GEMINI_MODELO_BUSCA, env.GEMINI_MODELO, 'gemini-flash-latest', 'gemini-3.6-flash', 'gemini-3.8-flash'].filter((m, i, a) => m && a.indexOf(m) === i);
   let ultimo;
-  for (const modelo of lista) {
+  // primeiro com busca no Google; se a cota da busca acabar, responde sem ela (avisando)
+  const tentativas = [];
+  for (const m of lista) tentativas.push([m, true]);
+  for (const m of lista) tentativas.push([m, false]);
+  for (const [modelo, busca] of tentativas) {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY },
-      body: JSON.stringify({ contents: [{ role: 'user', parts }], tools: [{ google_search: {} }], generationConfig: { temperature: 0.2 } }) });
+      body: JSON.stringify(Object.assign({ contents: [{ role: 'user', parts }], generationConfig: { temperature: 0.2 } }, busca ? { tools: [{ google_search: {} }] } : {})) });
     const d = await r.json();
     if (!r.ok) { ultimo = new Error((d.error && d.error.message) || ('Gemini ' + r.status)); if ([400, 403, 404, 429, 500, 503].includes(r.status)) continue; throw ultimo; }
     const c = (d.candidates || [])[0] || {};
     const texto = ((c.content || {}).parts || []).map(p => p.text || '').join('').trim();
     const g = c.groundingMetadata || {};
     const fontes = (g.groundingChunks || []).map(x => x.web).filter(Boolean).map(w => ({ titulo: w.title || w.uri, url: w.uri }));
-    return { texto: texto || '(sem resposta)', fontes, buscas: g.webSearchQueries || [], modelo };
+    return { texto: texto || '(sem resposta)', fontes, buscas: g.webSearchQueries || [], modelo, semBusca: !busca };
   }
   throw ultimo || new Error('nenhum modelo disponível');
 }

@@ -331,6 +331,7 @@ async function consultar() {
     const r = await fetch(location.origin + '/ia/consultar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chave, pergunta: q, imagem: csImg }) });
     const d = await r.json(); if (!r.ok) throw new Error(d.erro || r.status);
     $('cs-r').innerHTML = esc(d.texto).replace(/^#{1,4}\s*(.+)$/gm, '<h4>$1</h4>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+    if (d.semBusca) $('cs-r').innerHTML = '<div class="muted" style="margin-bottom:8px">⚠️ A busca no Google não está disponível na conta da IA agora (cota). Resposta só com o conhecimento do modelo — confira na norma.</div>' + $('cs-r').innerHTML;
     $('cs-src').innerHTML = d.fontes.length ? '<div class="lbl">Fontes consultadas</div>' + d.fontes.map(f => `<div>🔗 <a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.titulo)}</a></div>`).join('') : '';
   } catch (e) { $('cs-r').textContent = '⚠️ ' + e.message; }
 }
