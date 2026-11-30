@@ -130,7 +130,7 @@ th{background:#F4F6FA}tbody tr:nth-child(even) td{background:#FAFBFD}
     <div class="filtros" style="margin-top:8px">
       <div><div class="lbl">Divisão Regional</div><input id="et-dr" value="08" maxlength="2"></div>
       <div><div class="lbl">Quantidade</div><input id="et-q" type="number" value="140" min="1" max="2000"></div>
-      <div><div class="lbl">Telefone na etiqueta</div><input id="et-tel" placeholder="ex.: Ouvidoria 0800 ..."></div>
+      <div><div class="lbl">Telefone na etiqueta</div><input id="et-tel" value="Ouvidoria 0800 055 5510"></div>
       <div><div class="lbl">Observação do lote</div><input id="et-obs" placeholder="ex.: SP-330 contrato 123"></div>
     </div>
     <div class="row" style="margin-top:10px"><button class="btn y" onclick="etCriar()">Reservar números e gerar etiquetas</button><span class="muted" id="et-msg"></span></div>
@@ -428,13 +428,13 @@ function etImprimir(dr, ini, fim) {
   const tel = esc($('et-tel').value || '');
   const qr = (t) => { const q = qrcode(0, 'Q'); q.addData(t); q.make(); return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); };
   const et = []; for (let n = ini; n <= fim; n++) { const t = rdTxt(dr, n);
-    et.push(`<div class="et"><div class="qr">${qr(t)}</div><div class="id"><b>DER</b><span>Departamento de<br>Estradas de Rodagem</span>${tel ? `<i>${tel}</i>` : ''}</div><div class="num">${t}</div></div>`); }
+    et.push(`<div class="et"><div class="qr">${qr(t)}</div><div class="id"><img src="https://dvabrao.github.io/dva-roads/img/der-logo.jpg"><span>Departamento de<br>Estradas de Rodagem</span>${tel ? `<i>${tel}</i>` : ''}</div><div class="num">${t}</div></div>`); }
   const w = window.open('', '_blank');
   w.document.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Etiquetas ${rdTxt(dr, ini)}</title><style>
     @page{size:A4;margin:8mm 5mm}body{margin:0;font-family:Arial,Helvetica,sans-serif}.fl{display:grid;grid-template-columns:100mm 100mm;grid-auto-rows:40mm;gap:0.5mm 0}
     .et{position:relative;width:100mm;height:40mm;box-sizing:border-box;border:0.3mm solid #ccc;border-radius:3mm;overflow:hidden;break-inside:avoid}
     .qr{position:absolute;left:2mm;top:2mm;width:24mm;height:24mm}.qr svg{width:100%;height:100%}
-    .id{position:absolute;left:30mm;top:3mm;right:2mm;color:#111D3D}.id b{font-size:30pt;line-height:1;margin-right:2mm;vertical-align:top}.id span{display:inline-block;font-size:8pt;line-height:1.15;margin-top:1.5mm}
+    .id{position:absolute;left:30mm;top:1.6mm;right:2mm;color:#111D3D}.id img{height:14mm;vertical-align:top;margin-right:2mm}.id span{display:inline-block;font-size:7.5pt;line-height:1.2;margin-top:2.5mm}
     .id i{display:block;font-style:normal;font-weight:bold;font-size:9pt;color:#333;margin-top:2mm}
     .num{position:absolute;left:0;right:0;bottom:0;height:12mm;background:#FFCC00;font-weight:bold;font-size:20pt;display:flex;align-items:center;justify-content:center;letter-spacing:0.3mm}
     @media screen{body{background:#eee;padding:10px}.fl{background:#fff;width:200mm;padding:4mm;margin:auto}.bt{text-align:center;margin:10px}}@media print{.bt{display:none}}
